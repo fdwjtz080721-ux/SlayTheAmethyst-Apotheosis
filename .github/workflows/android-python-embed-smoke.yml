@@ -13,6 +13,7 @@ on:
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/jni/apotheosis_python_exec.c"
       - "tools/stage_apotheosis_native_extensions.py"
+      - "tools/patch_apotheosis_zh.py"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisIntegrationManager.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
@@ -93,6 +94,11 @@ jobs:
             --output "$ASSET_ROOT/mods/CommunicationMod.jar"
           unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
           unzip -l "$ASSET_ROOT/mods/CommunicationMod.jar" | grep -F "communicationmod/CommunicationMod.class"
+          python3 tools/patch_apotheosis_zh.py \
+            "$ASSET_ROOT/mods/SelfStsBridge.jar" \
+            "$ASSET_ROOT/mods/CommunicationMod.jar"
+          unzip -t "$ASSET_ROOT/mods/SelfStsBridge.jar" >/dev/null
+          unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
 
           # Keep all three released inference exports; training checkpoints and torch are not required.
           mkdir -p "$ASSET_ROOT/models"
