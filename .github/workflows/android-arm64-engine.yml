@@ -1,3 +1,4 @@
+
 name: Test Apotheosis Android ARM64 Engine
 
 on:
@@ -46,11 +47,42 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
+      - name: Download Android CPython 3.14
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/python-android"
+          curl -L --fail --retry 3 \
+            https://www.python.org/ftp/python/3.14.10/python-3.14.10-aarch64-linux-android.tar.gz \
+            -o "$RUNNER_TEMP/python-android.tar.gz"
+          tar -xzf "$RUNNER_TEMP/python-android.tar.gz" -C "$RUNNER_TEMP/python-android"
+          LIB_DIR="$(dirname "$(find "$RUNNER_TEMP/python-android" -type f -name 'libpython3.14.so' -print -quit)")"
+          if [ -z "$LIB_DIR" ] || [ ! -f "$LIB_DIR/libpython3.14.so" ]; then
+            echo "Android CPython library not found in the downloaded archive."
+            find "$RUNNER_TEMP/python-android" -maxdepth 5 -type f | head -80
+            exit 1
+          fi
+          find "$RUNNER_TEMP/python-android" -type f \( -name '_sysconfigdata*.py' -o -name 'build-details.json' \) -exec cp -f {} "$LIB_DIR/" \;
+          echo "PYO3_CROSS_LIB_DIR=$LIB_DIR" >> "$GITHUB_ENV"
+          echo "PYO3_CROSS_PYTHON_VERSION=3.14" >> "$GITHUB_ENV"
+          echo "Using Android Python library directory: $LIB_DIR"
+          ls -la "$LIB_DIR" | head -40
+
+      - name: Update PyO3 for Android cross-compilation
+        working-directory: apotheosis
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's/pyo3 = { version = "0.29"/pyo3 = { version = "0.30.1"/' Cargo.toml
+          sed -i 's/pyo3-build-config = "0.29"/pyo3-build-config = "0.30.1"/' crates/sts-py/Cargo.toml
+          cargo update -p pyo3 --precise 0.30.1
+          cargo update -p pyo3-build-config --precise 0.30.1
+
       - name: Build Apotheosis native engine
         working-directory: apotheosis
         env:
           PYO3_CROSS: "1"
-          PYO3_CROSS_PYTHON_VERSION: "3.11"
+          PYO3_CROSS_PYTHON_VERSION: "3.14"
         run: |
           cargo ndk --platform 26 --target aarch64-linux-android build --release --manifest-path crates/sts-py/Cargo.toml
 
