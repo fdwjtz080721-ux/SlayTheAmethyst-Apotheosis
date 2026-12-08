@@ -55,6 +55,10 @@ jobs:
           cp "$PREFIX/lib/libpython3.14.so" "$JNI_PREFIX/lib/"
           cp -a "$PREFIX/lib/python3.14" "$ASSET_ROOT/lib/"
 
+          # CPython's test suite is not needed at runtime and contains .pck fixtures
+          # that the launcher APK boundary check correctly rejects.
+          rm -rf "$ASSET_ROOT/lib/python3.14/test"
+
           # These support CPython's bundled OpenSSL and SQLite extension modules.
           find "$PREFIX/lib" -maxdepth 1 -type f -name 'lib*_python.so' \
             -exec cp -v {} "$JNI_LIBS/" \;
