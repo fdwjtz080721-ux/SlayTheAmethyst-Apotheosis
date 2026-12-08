@@ -72,7 +72,8 @@ internal object ApotheosisPythonRuntime {
         environment["TMPDIR"] = tempDir.absolutePath
         val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
         val inheritedLibraryPath = environment["LD_LIBRARY_PATH"].orEmpty()
-        environment["LD_LIBRARY_PATH"] = listOf(nativeLibraryDir, inheritedLibraryPath)
+        val numpyLibraries = File(pythonHome, "site-packages/numpy.libs").absolutePath
+        environment["LD_LIBRARY_PATH"] = listOf(nativeLibraryDir, numpyLibraries, inheritedLibraryPath)
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString(File.pathSeparator)
