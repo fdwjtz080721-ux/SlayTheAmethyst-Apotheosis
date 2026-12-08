@@ -337,7 +337,7 @@ jobs:
       - name: Set up Python 3.11
         uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -357,7 +357,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          uv venv .venv-torch --python 3.11
+          uv venv .venv-torch --python 3.13
           uv pip install --python .venv-torch/bin/python "numpy>=2.0"
           uv pip install --python .venv-torch/bin/python \
             --index-url https://download.pytorch.org/whl/cpu \

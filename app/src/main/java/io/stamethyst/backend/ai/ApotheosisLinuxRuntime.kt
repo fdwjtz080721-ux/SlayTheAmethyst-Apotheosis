@@ -22,7 +22,7 @@ import org.json.JSONObject
 internal object ApotheosisLinuxRuntime {
     private const val DISTRO = "debian"
     private const val GUEST_ROOT = "/opt/apotheosis"
-    private const val READY_VERSION = "debian-stable-python-torch-2.13.0-cpu-engine-1.3.0-v1"
+    private const val READY_VERSION = "debian-stable-py313-torch-2.13.0-cpu-engine-1.3.0-v1"
     private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
