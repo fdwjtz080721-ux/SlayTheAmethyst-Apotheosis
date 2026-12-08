@@ -68,15 +68,19 @@ jobs:
           echo "Using Android Python library directory: $LIB_DIR"
           ls -la "$LIB_DIR" | head -40
 
+      
       - name: Update PyO3 for Android cross-compilation
         working-directory: apotheosis
         shell: bash
         run: |
           set -euo pipefail
           sed -i 's/pyo3 = { version = "0.29"/pyo3 = { version = "0.30.1"/' Cargo.toml
+          sed -i 's/numpy = "0.29"/numpy = "0.30"/' Cargo.toml
           sed -i 's/pyo3-build-config = "0.29"/pyo3-build-config = "0.30.1"/' crates/sts-py/Cargo.toml
+          cargo update -p numpy --precise 0.30.0
           cargo update -p pyo3 --precise 0.30.1
           cargo update -p pyo3-build-config --precise 0.30.1
+
 
       - name: Build Apotheosis native engine
         working-directory: apotheosis
