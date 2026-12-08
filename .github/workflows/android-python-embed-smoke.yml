@@ -385,7 +385,11 @@ jobs:
           sha256sum --check "$RUNNER_TEMP/checkpoints.sha256"
           test -f models/torch/recipe_full.json
 
-      - name: Execute one original full-search decision on ARM64 CPU
+      - name: Apply Android live combat-exit search patch
+        working-directory: apotheosis
+        run: python3 ../tools/patch_apotheosis_search.py python/sts_bridge/search_torch.py
+
+      - name: Execute macro and combat full-search decisions on ARM64 CPU
         working-directory: apotheosis
         env:
           PYTHONPATH: ${{ github.workspace }}/apotheosis/python

@@ -89,6 +89,7 @@ def main() -> None:
         ).decode("utf-8")
         require("class TorchPlayer" in search_source, "original TorchPlayer implementation is missing")
         require("Lookahead" in search_source, "upstream Lookahead search integration is missing")
+        require("self.la.exit_snap.observe" in search_source, "live combat-exit snapshot search patch is missing")
         agent_source = read_entry(
             apk, ASSET_PREFIX + "site-packages/sts_bridge/agent.py"
         ).decode("utf-8")
