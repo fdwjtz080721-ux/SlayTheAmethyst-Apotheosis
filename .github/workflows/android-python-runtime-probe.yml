@@ -73,6 +73,21 @@ jobs:
 
           echo | tee -a "$REPORT"
           echo | tee -a "$REPORT"
+          echo "Official package README:" | tee -a "$REPORT"
+          sed -n '1,220p' "$ROOT/README.md" | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Official Android environment helper:" | tee -a "$REPORT"
+          sed -n '1,240p' "$ROOT/android-env.sh" | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Official testbed source file inventory:" | tee -a "$REPORT"
+          find "$ROOT/testbed/app" -maxdepth 6 -type f -print | sort | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Official testbed Gradle configuration:" | tee -a "$REPORT"
+          find "$ROOT/testbed/app" -maxdepth 2 -name '*.gradle*' -type f -exec sh -c 'echo "### $1"; sed -n "1,260p" "$1"' _ {} \; | tee -a "$REPORT"
+
           echo "Python headers:" | tee -a "$REPORT"
           find "$ROOT" -type f -path '*/include/python3.14/Python.h' -print | tee -a "$REPORT"
 
