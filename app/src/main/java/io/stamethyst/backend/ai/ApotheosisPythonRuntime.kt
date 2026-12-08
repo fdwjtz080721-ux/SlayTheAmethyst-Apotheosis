@@ -69,6 +69,12 @@ internal object ApotheosisPythonRuntime {
             .redirectErrorStream(true)
         val environment = builder.environment()
         environment["TMPDIR"] = tempDir.absolutePath
+        val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
+        val inheritedLibraryPath = environment["LD_LIBRARY_PATH"].orEmpty()
+        environment["LD_LIBRARY_PATH"] = listOf(nativeLibraryDir, inheritedLibraryPath)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(File.pathSeparator)
 
         val process = try {
             builder.start()
