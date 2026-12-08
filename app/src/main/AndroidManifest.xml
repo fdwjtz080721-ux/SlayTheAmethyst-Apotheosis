@@ -118,6 +118,11 @@
             android:exported="false"
             android:process=":game" />
 
+        <service
+            android:name="io.stamethyst.backend.ai.ApotheosisPythonRuntimeTestService"
+            android:exported="false"
+            android:process=":game" />
+
         <!-- Exported receiver so adb can trigger DiagnosticsProcessService
              without the service itself being exported. -->
         <receiver
