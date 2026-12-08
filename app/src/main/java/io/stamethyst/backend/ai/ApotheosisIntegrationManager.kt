@@ -89,15 +89,17 @@ internal object ApotheosisIntegrationManager {
         }
         if (found.size == 1) {
             val existing = found.single()
-            if (existing.version == expectedVersion) {
-                return existing.jarFile
-            }
             if (existing.jarFile.name != managedFileName) {
+                if (existing.version == expectedVersion) {
+                    return existing.jarFile
+                }
                 throw IOException(
                     "Apotheosis requires $expectedModId $expectedVersion, but " + existing.jarFile.name +
                         " is version " + existing.version + ". Remove or update that mod first."
                 )
             }
+            // Refresh our own managed copy on app updates so JAR localization
+            // and compatibility fixes are not stuck at the first install.
         }
 
         val library = RuntimePaths.optionalModsLibraryDir(context)
