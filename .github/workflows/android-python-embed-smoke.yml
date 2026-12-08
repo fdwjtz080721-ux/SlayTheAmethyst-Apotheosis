@@ -76,6 +76,18 @@ jobs:
       - name: Compile CPython Android instrumentation test
         run: ./gradlew --no-daemon :app:compileDebugAndroidTestKotlin
 
+      - name: Run CPython initialization test on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: true
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.stamethyst.backend.ai.ApotheosisPythonRuntimeInstrumentedTest
+
       - name: Verify CPython runtime is packaged in the APK
         shell: bash
         run: |
