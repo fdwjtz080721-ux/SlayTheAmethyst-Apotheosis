@@ -193,7 +193,7 @@ internal object ApotheosisIntegrationManager {
             "sts_bridge.agent",
             jobFile.absolutePath
         )
-        if (commandParts.any { part -> part.any { ch -> ch.isWhitespace() } || part.contains('\\\\') }) {
+        if (commandParts.any { part -> part.any { ch -> ch.isWhitespace() } || part.contains('\\') }) {
             throw IOException("Apotheosis runtime paths contain whitespace or backslashes, which CommunicationMod cannot parse")
         }
 
