@@ -1,0 +1,82 @@
+name: Probe Android CPython Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-android-cpython:
+    name: Inspect official Android ARM64 CPython package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download official CPython Android ARM64 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cpython"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://www.python.org/ftp/python/3.14.10/python-3.14.10-aarch64-linux-android.tar.gz \
+            --output "$RUNNER_TEMP/cpython-android.tar.gz"
+          tar -xzf "$RUNNER_TEMP/cpython-android.tar.gz" -C "$RUNNER_TEMP/cpython"
+
+      - name: Verify runtime layout and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/cpython"
+          REPORT="$RUNNER_TEMP/cpython-runtime-report.txt"
+          : > "$REPORT"
+
+          echo "Archive top-level entries:" | tee -a "$REPORT"
+          find "$ROOT" -mindepth 1 -maxdepth 2 -print | sort | head -200 | tee -a "$REPORT"
+
+          LIBPY="$(find "$ROOT" -type f -name 'libpython3.14.so' -print -quit)"
+          STDLIB_OS="$(find "$ROOT" -type f -path '*/os.py' -print -quit)"
+          ENCODINGS="$(find "$ROOT" -type f -path '*/encodings/__init__.py' -print -quit)"
+          SYSCONFIG="$(find "$ROOT" -type f -name '_sysconfigdata*.py' -print -quit)"
+          BUILD_DETAILS="$(find "$ROOT" -type f -name 'build-details.json' -print -quit)"
+
+          {
+            echo
+            echo "Detected paths:"
+            echo "LIBPY=$LIBPY"
+            echo "STDLIB_OS=$STDLIB_OS"
+            echo "ENCODINGS=$ENCODINGS"
+            echo "SYSCONFIG=$SYSCONFIG"
+            echo "BUILD_DETAILS=$BUILD_DETAILS"
+          } | tee -a "$REPORT"
+
+          test -n "$LIBPY"
+          test -n "$STDLIB_OS"
+          test -n "$ENCODINGS"
+
+          echo | tee -a "$REPORT"
+          echo "libpython ELF header:" | tee -a "$REPORT"
+          readelf -h "$LIBPY" | grep -E 'Class:|Machine:|Type:' | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Python standard-library footprint:" | tee -a "$REPORT"
+          STDLIB_DIR="$(dirname "$STDLIB_OS")"
+          du -sh "$STDLIB_DIR" | tee -a "$REPORT"
+          find "$STDLIB_DIR" -maxdepth 2 -type d | sort | head -120 | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Native extension modules:" | tee -a "$REPORT"
+          find "$ROOT" -type f -name '*.so' -printf '%p\n' | sort | head -200 | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Archive and extracted sizes:" | tee -a "$REPORT"
+          du -h "$RUNNER_TEMP/cpython-android.tar.gz" | tee -a "$REPORT"
+          du -sh "$ROOT" | tee -a "$REPORT"
+
+          cp "$REPORT" "$GITHUB_WORKSPACE/cpython-runtime-report.txt"
+
+      - name: Upload runtime layout report
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-cpython-runtime-layout
+          path: cpython-runtime-report.txt
+          if-no-files-found: error
+          retention-days: 14
