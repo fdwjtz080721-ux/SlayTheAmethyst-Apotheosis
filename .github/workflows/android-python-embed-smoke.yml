@@ -11,6 +11,7 @@ on:
       - "app/src/main/jni/CMakeLists.txt"
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
+      - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntimeTestService.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/AgentPatchSmokeTestService.kt"
       - "app/src/androidTest/java/io/stamethyst/backend/ai/ApotheosisPythonRuntimeInstrumentedTest.kt"
 
