@@ -33,6 +33,7 @@ import io.stamethyst.config.TouchscreenInputMode
 import net.kdt.pojavlaunch.AWTCanvasView
 import org.lwjgl.glfw.CallbackBridge
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
@@ -491,16 +492,30 @@ object StsLaunchSpec {
         val physicalHeight = Math.max(1, CallbackBridge.physicalHeight)
         // Install and enable the pinned Apotheosis bridge only for normal MTS launches.
         // Isolated smoke runs supply their own mod IDs and must remain hermetic.
-        val apotheosisIntegrationEnabled = if (launchMode == LAUNCH_MODE_MTS && mtsLaunchModIdsOverride == null) {
+        val apotheosisIntegrationEnabled = if (isMtsLaunchMode(launchMode)) {
             ApotheosisIntegrationManager.prepare(context)
         } else {
             false
         }
         // Use the same IDs for display compatibility and MTS --mods, including isolated smoke runs.
-        val launchMods = if (!isMtsLaunchMode(launchMode)) emptyList() else mtsLaunchModIdsOverride ?: try {
+        val baseLaunchMods = if (!isMtsLaunchMode(launchMode)) emptyList() else mtsLaunchModIdsOverride ?: try {
             ModManager.resolveLaunchModIds(context, performanceDeepDiagnostics)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (apotheosisIntegrationEnabled) {
+                throw IOException("Apotheosis AI is enabled, but the ModTheSpire launch mod list could not be resolved", error)
+            }
             listOf(ModManager.MOD_ID_BASEMOD, ModManager.MOD_ID_STSLIB)
+        }
+        val launchMods = if (apotheosisIntegrationEnabled) {
+            (baseLaunchMods + ApotheosisIntegrationManager.requiredLaunchModIds).distinct()
+        } else {
+            baseLaunchMods
+        }
+        if (apotheosisIntegrationEnabled) {
+            val missingAiMods = ApotheosisIntegrationManager.requiredLaunchModIds - launchMods.toSet()
+            if (missingAiMods.isNotEmpty()) {
+                throw IOException("Apotheosis AI launch list is missing bridge mods: ${missingAiMods.joinToString()}")
+            }
         }
         val launchVirtualSize = resolveLaunchVirtualSize(CallbackBridge.windowWidth, CallbackBridge.windowHeight) {
             // Headless/diagnostic entry without a published Surface. Normal games use the frozen size.

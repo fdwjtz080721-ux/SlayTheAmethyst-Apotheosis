@@ -9,6 +9,7 @@ on:
     paths:
       - ".github/workflows/android-python-embed-smoke.yml"
       - "settings.gradle.kts"
+      - "gradle/build-logic/**"
       - "app/src/main/assets/apotheosis-python/**"
       - "app/src/main/jni/CMakeLists.txt"
       - "app/src/main/jni/apotheosis_python.c"
@@ -17,6 +18,7 @@ on:
       - "tools/patch_apotheosis_zh.py"
       - "tools/patch_apotheosis_search.py"
       - "tools/patch_apotheosis_proot.py"
+      - "tools/validate_apotheosis_android_apk.py"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisLinuxRuntime.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/LaunchPreparationService.kt"
       - "tools/probe_apotheosis_full_search.py"
@@ -251,12 +253,9 @@ jobs:
         shell: bash
         run: ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
 
-      - name: Validate packaged Android runtime and AI assets on host
+      - name: Validate packaged Android runtime and full-search AI assets on host
         shell: bash
-        run: |
-          set -euo pipefail
-          echo "Host-side checks validate APK structure, ARM64 ELF metadata, native-extension manifest, Python package files, model exports and bundled mod JARs."
-          echo "Actual Android process execution and in-game communication will be verified separately on a physical ARM64 device using runtime diagnostics."
+        run: python3 tools/validate_apotheosis_android_apk.py app/build/outputs/apk/debug/app-debug.apk
 
       - name: Verify CPython runtime is packaged in the APK
         shell: bash
@@ -311,7 +310,7 @@ jobs:
               print(f"Verified {len(manifest)} Python extension/dependency links in APK")
           PY
 
-      - name: Upload CPython smoke APK
+      - name: Upload Apotheosis full-search Android APK
         uses: actions/upload-artifact@v4
         with:
           name: SlayTheAmethyst-cpython-smoke-${{ github.sha }}
@@ -334,7 +333,7 @@ jobs:
           ref: e3edfdaeaa2629a32e7e903723eeee7c6b6225df
           path: apotheosis
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.13
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"

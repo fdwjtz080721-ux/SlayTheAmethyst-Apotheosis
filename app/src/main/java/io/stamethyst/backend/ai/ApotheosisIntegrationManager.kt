@@ -25,6 +25,8 @@ internal object ApotheosisIntegrationManager {
     private const val COMMUNICATION_MOD_VERSION = "1.2.1"
     private const val BRIDGE_MOD_ID = "selfstsbridge"
     private const val BRIDGE_MOD_VERSION = "0.20.0"
+
+    internal val requiredLaunchModIds = listOf(COMMUNICATION_MOD_ID, BRIDGE_MOD_ID)
     private const val COMMUNICATION_MOD_ASSET = "CommunicationMod.jar"
     private const val BRIDGE_MOD_ASSET = "SelfStsBridge.jar"
     private const val COMMUNICATION_MOD_FILE = "Apotheosis-CommunicationMod.jar"
@@ -38,7 +40,7 @@ internal object ApotheosisIntegrationManager {
         val appContext = context.applicationContext
         val bundledMods = appContext.assets.list("apotheosis-python/mods")?.toSet().orEmpty()
         if (COMMUNICATION_MOD_ASSET !in bundledMods || BRIDGE_MOD_ASSET !in bundledMods) {
-            return false
+            throw IOException("Apotheosis AI bridge JAR assets are missing from this APK")
         }
 
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
@@ -240,7 +242,7 @@ internal object ApotheosisIntegrationManager {
             append("command=").append(command).append('\n')
             append("runAtGameStart=true\n")
             append("verbose=false\n")
-            append("maxInitializationTimeout=60\n")
+            append("maxInitializationTimeout=300\n")
         }
         writeAtomically(config, contents.toByteArray(StandardCharsets.ISO_8859_1))
     }

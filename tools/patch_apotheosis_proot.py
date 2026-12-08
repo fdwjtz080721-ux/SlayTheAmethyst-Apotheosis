@@ -26,6 +26,7 @@ def main() -> None:
     parser.add_argument("--cache", required=True)
     parser.add_argument("--package", required=True)
     parser.add_argument("--data-root", required=True)
+    parser.add_argument("--dns-servers", default="")
     parser.add_argument("--job", required=True)
     args = parser.parse_args()
 
@@ -58,6 +59,9 @@ def main() -> None:
         "LANG": "C.UTF-8",
         "TERM": "xterm-256color",
     })
+
+    if args.dns_servers:
+        env["APP_DNS_SERVERS"] = args.dns_servers
 
     command = [
         cli,

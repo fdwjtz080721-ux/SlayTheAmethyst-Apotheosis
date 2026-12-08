@@ -1,7 +1,9 @@
 package io.stamethyst.backend.ai
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.StatFs
+import io.stamethyst.backend.diag.MemoryDiagnosticsLogger
 import io.stamethyst.backend.launch.StartupProgressCallback
 import java.io.File
 import java.io.FileOutputStream
@@ -64,7 +66,8 @@ internal object ApotheosisLinuxRuntime {
         val paths = paths(appContext)
         ensureNativeBinaries(appContext)
         ensureDirectories(paths)
-        val setupNeeded = !paths.readyMarker.isFile || paths.readyMarker.readText() != READY_VERSION
+        val rootfsReady = File(paths.rootfs, "etc/os-release").isFile && File(paths.rootfs, "bin/sh").exists()
+        val setupNeeded = !rootfsReady || !paths.readyMarker.isFile || paths.readyMarker.readText() != READY_VERSION
         if (setupNeeded) ensureFreeSpace(appContext)
         stagePythonSources(pythonHome, paths)
         stageEngineWheel(appContext, paths)
@@ -133,8 +136,25 @@ internal object ApotheosisLinuxRuntime {
             "--cache", paths.cache.absolutePath,
             "--package", context.packageName,
             "--data-root", paths.data.absolutePath,
+            "--dns-servers", dnsServers(context),
             "--job", guestJob
         ).joinToString(" ")
+    }
+
+    private fun dnsServers(context: Context): String {
+        return try {
+            val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return ""
+            val network = connectivity.activeNetwork ?: return ""
+            connectivity.getLinkProperties(network)?.dnsServers
+                ?.mapNotNull { it.hostAddress?.substringBefore('%') }
+                ?.filter { it.isNotBlank() }
+                ?.distinct()
+                ?.joinToString(",")
+                .orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     fun paths(context: Context): Paths {
@@ -358,6 +378,8 @@ internal object ApotheosisLinuxRuntime {
         environment["PATH"] = "${paths.prefix.absolutePath}/bin:/system/bin:/system/xbin"
         environment["LANG"] = "C.UTF-8"
         environment["TERM"] = "xterm-256color"
+        val dns = dnsServers(context)
+        if (dns.isNotBlank()) environment["APP_DNS_SERVERS"] = dns
         val nativeDir = context.applicationInfo.nativeLibraryDir
         val existingLibraryPath = environment["LD_LIBRARY_PATH"].orEmpty()
         environment["LD_LIBRARY_PATH"] = (existingLibraryPath.split(File.pathSeparator) + nativeDir)
@@ -397,7 +419,18 @@ internal object ApotheosisLinuxRuntime {
         reader.join(10_000)
         val text = output.toString()
         logFile.appendText(text)
-        if (process.exitValue() != 0) {
+        val exitCode = process.exitValue()
+        MemoryDiagnosticsLogger.logEvent(
+            context,
+            "apotheosis_proot_command",
+            mapOf(
+                "command" to args.take(3).joinToString(" "),
+                "exitCode" to exitCode.toString(),
+                "outputTail" to text.takeLast(3000)
+            ),
+            includeMemorySnapshot = false
+        )
+        if (exitCode != 0) {
             throw IOException(
                 "PRoot command failed with exit ${process.exitValue()}; see ${logFile.absolutePath}: " +
                     text.takeLast(4_000)
