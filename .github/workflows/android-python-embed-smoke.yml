@@ -10,6 +10,7 @@ on:
       - "app/src/main/jni/CMakeLists.txt"
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
+      - "app/src/androidTest/java/io/stamethyst/backend/ai/ApotheosisPythonRuntimeInstrumentedTest.kt"
 
 permissions:
   contents: read
@@ -70,6 +71,9 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug --stacktrace
+
+      - name: Compile CPython Android instrumentation test
+        run: ./gradlew --no-daemon :app:compileDebugAndroidTestKotlin
 
       - name: Verify CPython runtime is packaged in the APK
         shell: bash
