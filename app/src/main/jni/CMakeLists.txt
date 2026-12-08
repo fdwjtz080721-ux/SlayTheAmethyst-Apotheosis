@@ -165,6 +165,7 @@ if(EXISTS "${APOTHEOSIS_PYTHON_PREFIX}/include/python3.14/Python.h" AND
         "${APOTHEOSIS_PYTHON_PREFIX}/lib"
     )
     target_link_libraries(apotheosis_python_exec PRIVATE python3.14)
+    target_link_options(apotheosis_python_exec PRIVATE "-Wl,-rpath,$ORIGIN")
     add_custom_command(
         TARGET apotheosis_python_exec
         POST_BUILD
