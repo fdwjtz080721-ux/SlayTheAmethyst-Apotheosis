@@ -22,9 +22,9 @@ jobs:
           repository: numpy/numpy
           ref: v2.4.2
           path: numpy
-      - name: Initialize NumPy Meson submodule
+      - name: Initialize NumPy submodules
         working-directory: numpy
-        run: git submodule update --init vendored-meson/meson
+        run: git submodule update --init --recursive
       - name: Fix NumPy cibuildwheel configuration
         run: |
           sed -i 's/"cpython-freethreading", //' numpy/pyproject.toml
