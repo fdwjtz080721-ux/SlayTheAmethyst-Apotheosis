@@ -32,7 +32,10 @@ jobs:
           java-version: "17"
 
       - name: Set up Android NDK
-        uses: android-actions/setup-android@v3
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: true
 
       - name: Install Rust toolchain and Android target
         uses: dtolnay/rust-toolchain@master
