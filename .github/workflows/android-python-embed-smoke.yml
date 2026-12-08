@@ -71,11 +71,40 @@ jobs:
           du -sh "$ASSET_ROOT" "$JNI_PREFIX" "$JNI_LIBS"
           ls -lh "$JNI_LIBS"
 
-      - name: Build debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug --stacktrace
+      - name: Build debug APK (retry transient Maven rate limits)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            echo "APK build attempt $attempt/4"
+            if ./gradlew --no-daemon --max-workers=2 :app:assembleDebug --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; retrying after ${delay}s (dependency repositories may be rate-limiting)"
+              sleep "$delay"
+            fi
+          done
+          echo "APK build failed after four attempts"
+          exit 1
 
       - name: Compile CPython Android instrumentation test
-        run: ./gradlew --no-daemon :app:compileDebugAndroidTestKotlin
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            echo "Instrumentation compile attempt $attempt/4"
+            if ./gradlew --no-daemon --max-workers=2 :app:compileDebugAndroidTestKotlin; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Compile failed; retrying after ${delay}s"
+              sleep "$delay"
+            fi
+          done
+          exit 1
 
       - name: Run CPython initialization test on Android emulator (best effort)
         continue-on-error: true
