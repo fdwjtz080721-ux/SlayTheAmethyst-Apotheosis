@@ -84,6 +84,11 @@ jobs:
           # The Java bridge mod is the in-game half of Apotheosis' CommunicationMod protocol.
           mkdir -p "$ASSET_ROOT/mods"
           cp apotheosis/mod/SelfStsBridge.jar apotheosis/mod/SelfStsLaunch.jar "$ASSET_ROOT/mods/"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/ForgottenArbiter/CommunicationMod/releases/download/v1.2.1/CommunicationMod.jar \
+            --output "$ASSET_ROOT/mods/CommunicationMod.jar"
+          unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
+          unzip -l "$ASSET_ROOT/mods/CommunicationMod.jar" | grep -F "communicationmod/CommunicationMod.class"
 
           # Keep all three released inference exports; training checkpoints and torch are not required.
           mkdir -p "$ASSET_ROOT/models"
@@ -103,6 +108,7 @@ jobs:
           test -f "$SITE_PACKAGES/sts_bridge/agent.py"
           test -f "$ASSET_ROOT/mods/SelfStsBridge.jar"
           test -f "$ASSET_ROOT/mods/SelfStsLaunch.jar"
+          test -f "$ASSET_ROOT/mods/CommunicationMod.jar"
           test -f "$ASSET_ROOT/models/pi3c10/agent.npz"
           test -f "$ASSET_ROOT/models/v_c10/agent.npz"
           test -f "$ASSET_ROOT/models/w_p3c10/agent.npz"
@@ -214,6 +220,7 @@ jobs:
           grep -F "assets/apotheosis-python/site-packages/sts_bridge/agent.py" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/mods/SelfStsBridge.jar" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/mods/SelfStsLaunch.jar" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/mods/CommunicationMod.jar" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/models/pi3c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/models/v_c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/models/w_p3c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
