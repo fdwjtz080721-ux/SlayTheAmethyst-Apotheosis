@@ -53,12 +53,20 @@ internal object ApotheosisPythonRuntime {
         }
 
         val smokeCode = """
-            import os, sys, numpy as np, sts_env, sts_bridge.agent
+            import json, os, sys, numpy as np, sts_env, sts_bridge.agent
+            from sts_bridge.net import Net, model_files
+            from sts_bridge.search import configure
             assert np.asarray([1, 2, 3], dtype=np.int64).sum() == 6
             assert sts_env.vocab_names(), 'sts_env native vocabularies are empty'
-            assert os.path.isfile(os.path.join(sys.prefix, 'models', 'pi3c10', 'agent.npz'))
             assert os.path.isfile(os.path.join(sys.prefix, 'models', 'v_c10', 'agent.npz'))
             assert os.path.isfile(os.path.join(sys.prefix, 'models', 'w_p3c10', 'agent.npz'))
+            model = os.path.join(sys.prefix, 'models', 'pi3c10')
+            assert os.path.isfile(os.path.join(model, 'agent.npz'))
+            net = Net.load(model)
+            meta = json.loads(model_files(model)[0].read_text())
+            _, kinds, _ = configure(meta, 'all')
+            assert kinds == 'all', 'trained lookahead search configuration is unavailable'
+            del net
             print('ready', flush=True)
             message = sys.stdin.readline().strip()
             assert message == 'PIPE_TEST', 'child stdin pipe did not deliver the test message'
