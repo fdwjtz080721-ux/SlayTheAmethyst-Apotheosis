@@ -492,10 +492,16 @@ object StsLaunchSpec {
         val physicalHeight = Math.max(1, CallbackBridge.physicalHeight)
         // Install and enable the pinned Apotheosis bridge only for normal MTS launches.
         // Isolated smoke runs supply their own mod IDs and must remain hermetic.
-        val apotheosisIntegrationEnabled = if (isMtsLaunchMode(launchMode)) {
-            ApotheosisIntegrationManager.prepare(context)
-        } else {
-            false
+        val apotheosisIntegrationEnabled = when {
+            !isMtsLaunchMode(launchMode) -> false
+            mtsLaunchModIdsOverride == null -> ApotheosisIntegrationManager.prepare(context)
+            mtsLaunchModIdsOverride.containsAll(ApotheosisIntegrationManager.requiredLaunchModIds) -> {
+                if (!ApotheosisIntegrationManager.isPrepared(context)) {
+                    throw IOException("Apotheosis AI bridge mods were selected but the full-search runtime was not prepared")
+                }
+                true
+            }
+            else -> false
         }
         // Use the same IDs for display compatibility and MTS --mods, including isolated smoke runs.
         val baseLaunchMods = if (!isMtsLaunchMode(launchMode)) emptyList() else mtsLaunchModIdsOverride ?: try {

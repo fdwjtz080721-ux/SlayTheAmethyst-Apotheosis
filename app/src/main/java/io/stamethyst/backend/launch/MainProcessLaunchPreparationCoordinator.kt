@@ -3,7 +3,9 @@ package io.stamethyst.backend.launch
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import io.stamethyst.backend.ai.ApotheosisIntegrationManager
 import io.stamethyst.backend.mods.ModManager
+import io.stamethyst.backend.mods.OptionalModStorageCoordinator
 import io.stamethyst.backend.process.AppProcess
 import java.io.IOException
 
@@ -35,7 +37,7 @@ object MainProcessLaunchPreparationCoordinator {
             }
 
             if (StsLaunchSpec.isMtsLaunchMode(launchMode)) {
-                val launchSnapshot = measureStep(appContext, "common_preparation") {
+                var launchSnapshot = measureStep(appContext, "common_preparation") {
                     LaunchPreparationService.prepare(
                         context = appContext,
                         launchMode = launchMode,
@@ -47,6 +49,12 @@ object MainProcessLaunchPreparationCoordinator {
                         launchSnapshotOverride = launchSnapshotOverride,
                         performanceDeepDiagnosticsOverride = performanceDeepDiagnosticsOverride
                     )
+                }
+                if (launchSnapshotOverride == null) {
+                    measureStep(appContext, "apotheosis_integration") {
+                        ApotheosisIntegrationManager.prepare(appContext)
+                        launchSnapshot = OptionalModStorageCoordinator.prepareMtsModFileList(appContext, null)
+                    }
                 }
                 val gameBodyVerification = measureStep(appContext, "game_body_patch") {
                     MainProcessGameBodyPatchCoordinator.prepareVerifiedBeforeLaunch(

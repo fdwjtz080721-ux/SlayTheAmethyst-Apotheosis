@@ -21,6 +21,8 @@ on:
       - "tools/validate_apotheosis_android_apk.py"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisLinuxRuntime.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/LaunchPreparationService.kt"
+      - "app/src/main/java/io/stamethyst/backend/launch/MainProcessLaunchPreparationCoordinator.kt"
+      - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
       - "tools/probe_apotheosis_full_search.py"
       - ".github/workflows/apotheosis-full-search-arm64.yml"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"

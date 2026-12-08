@@ -117,6 +117,14 @@ internal object ApotheosisLinuxRuntime {
         return paths
     }
 
+    fun isReady(context: Context): Boolean {
+        val current = paths(context.applicationContext)
+        return current.readyMarker.isFile &&
+            runCatching { current.readyMarker.readText() == READY_VERSION }.getOrDefault(false) &&
+            File(current.rootfs, "etc/os-release").isFile &&
+            File(current.rootfs, "bin/sh").exists()
+    }
+
     fun validate(context: Context, paths: Paths) {
         validateFullSearchRuntime(context.applicationContext, paths)
     }

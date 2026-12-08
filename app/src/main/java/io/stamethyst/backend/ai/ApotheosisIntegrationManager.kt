@@ -36,6 +36,18 @@ internal object ApotheosisIntegrationManager {
 
     @Synchronized
     @Throws(IOException::class)
+    fun isPrepared(context: Context): Boolean {
+        val appContext = context.applicationContext
+        if (!ApotheosisLinuxRuntime.isReady(appContext)) return false
+        if (!ModManager.listEnabledOptionalModIds(appContext).containsAll(requiredLaunchModIds)) return false
+        val config = File(
+            RuntimePaths.stsHome(appContext),
+            ".config/ModTheSpire/CommunicationMod/config.properties"
+        )
+        val contents = runCatching { config.takeIf { it.isFile }?.readText() }.getOrNull() ?: return false
+        return contents.contains("runAtGameStart=true") && contents.contains("sts_bridge.proot_wrapper")
+    }
+
     fun prepare(context: Context): Boolean {
         val appContext = context.applicationContext
         val bundledMods = appContext.assets.list("apotheosis-python/mods")?.toSet().orEmpty()
