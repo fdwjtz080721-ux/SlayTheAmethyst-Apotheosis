@@ -41,6 +41,7 @@ internal object ApotheosisIntegrationManager {
         }
 
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
+        appendNativeLibraryPath(appContext)
         ApotheosisPythonRuntime.validateChildProcess(appContext, pythonHome)
         val communicationMod = ensureBundledMod(
             appContext,
@@ -66,7 +67,6 @@ internal object ApotheosisIntegrationManager {
 
         val jobFile = createAgentJob(appContext, pythonHome)
         writeCommunicationConfig(appContext, pythonHome, jobFile)
-        appendNativeLibraryPath(appContext)
         return true
     }
 
