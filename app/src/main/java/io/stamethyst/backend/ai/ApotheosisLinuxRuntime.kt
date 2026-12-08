@@ -23,6 +23,7 @@ internal object ApotheosisLinuxRuntime {
     private const val DISTRO = "debian"
     private const val GUEST_ROOT = "/opt/apotheosis"
     private const val READY_VERSION = "debian-stable-python-torch-2.13.0-cpu-engine-1.3.0-v1"
+    private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
 
@@ -99,7 +100,7 @@ internal object ApotheosisLinuxRuntime {
                 $GUEST_ROOT/venv/bin/python -m pip install 'torch==2.13.0+cpu' \
                   --index-url https://download.pytorch.org/whl/cpu \
                   --extra-index-url https://pypi.org/simple
-                $GUEST_ROOT/venv/bin/python -m pip install --no-deps $GUEST_ROOT/self_sts_engine.whl
+                $GUEST_ROOT/venv/bin/python -m pip install --no-deps $GUEST_ROOT/$ENGINE_WHEEL_NAME
                 apt-get clean
                 rm -rf /var/lib/apt/lists/*
                 """.trimIndent(),
@@ -208,7 +209,7 @@ internal object ApotheosisLinuxRuntime {
     }
 
     private fun stageEngineWheel(context: Context, paths: Paths) {
-        copyAsset(context, "apotheosis-linux/self_sts_engine.whl", File(paths.data, "self_sts_engine.whl"))
+        copyAsset(context, "apotheosis-linux/$ENGINE_WHEEL_NAME", File(paths.data, ENGINE_WHEEL_NAME))
     }
 
     private fun stageRecipe(context: Context, paths: Paths) {
