@@ -50,7 +50,7 @@ object MainProcessLaunchPreparationCoordinator {
                         performanceDeepDiagnosticsOverride = performanceDeepDiagnosticsOverride
                     )
                 }
-                if (launchSnapshotOverride == null) {
+                if (launchMode == StsLaunchSpec.LAUNCH_MODE_MTS && launchSnapshotOverride == null) {
                     measureStep(appContext, "apotheosis_integration") {
                         ApotheosisIntegrationManager.prepare(appContext)
                         launchSnapshot = OptionalModStorageCoordinator.prepareMtsModFileList(appContext, null)
