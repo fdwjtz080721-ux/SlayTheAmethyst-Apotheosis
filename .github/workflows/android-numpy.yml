@@ -1,0 +1,34 @@
+name: Build NumPy for Android ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-numpy:
+    name: Build NumPy Android ARM64 wheel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout NumPy 2.4.2
+        uses: actions/checkout@v4
+        with:
+          repository: numpy/numpy
+          ref: v2.4.2
+          path: numpy
+
+      - name: Build Android ARM64 wheel
+        uses: pypa/cibuildwheel@v4.3.5
+        with:
+          package-dir: ./numpy
+          output-dir: ./wheelhouse
+          only: cp314-android_arm64_v8a
+
+      - name: Upload NumPy wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: numpy-android-arm64-cp314
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+          retention-days: 14
