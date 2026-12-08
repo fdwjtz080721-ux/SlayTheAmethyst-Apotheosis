@@ -37,6 +37,9 @@ jobs:
           package-dir: ./numpy
           output-dir: ./wheelhouse
           only: cp314-android_arm64_v8a
+          config-settings: >
+            setup-args=-Dallow-noblas=true
+            setup-args=-Duse-ilp64=false
 
       - name: Upload NumPy wheel
         uses: actions/upload-artifact@v4
