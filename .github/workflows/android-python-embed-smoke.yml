@@ -328,11 +328,23 @@ jobs:
           enable-cache: true
           cache-dependency-glob: apotheosis/uv.lock
 
-      - name: Install the upstream ARM64 engine and full PyTorch environment
+      - name: Build the upstream Linux ARM64 engine wheel
         working-directory: apotheosis
-        env:
-          UV_PROJECT_ENVIRONMENT: .venv-torch
-        run: uv sync --python 3.11 --group bridge-torch
+        run: uv build --wheel engine --out-dir dist
+
+      - name: Install CPU-only PyTorch and the Linux ARM64 engine
+        working-directory: apotheosis
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv venv .venv-torch --python 3.11
+          uv pip install --python .venv-torch/bin/python "numpy>=2.0"
+          uv pip install --python .venv-torch/bin/python \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            "torch==2.13.0+cpu"
+          uv pip install --python .venv-torch/bin/python --no-deps dist/self_sts_engine*.whl
+          .venv-torch/bin/python -c 'import torch; print("torch", torch.__version__, "cuda", torch.version.cuda); assert torch.version.cuda is None'
 
       - name: Download and verify all three official search checkpoints
         working-directory: apotheosis
@@ -360,11 +372,13 @@ jobs:
       - name: Execute one original full-search decision on ARM64 CPU
         working-directory: apotheosis
         env:
+          PYTHONPATH: ${{ github.workspace }}/apotheosis/python
           OMP_NUM_THREADS: "2"
           MKL_NUM_THREADS: "2"
           OPENBLAS_NUM_THREADS: "2"
         run: |
           set -euo pipefail
+          mkdir -p tools
           cp ../tools/probe_apotheosis_full_search.py tools/probe_apotheosis_full_search.py
           .venv-torch/bin/python tools/probe_apotheosis_full_search.py
 
