@@ -2,6 +2,11 @@ name: Probe Android CPython Runtime
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex/apotheosis-integration-work
+    paths:
+      - ".github/workflows/android-python-runtime-probe.yml"
 
 permissions:
   contents: read
