@@ -353,15 +353,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p models/torch
-          curl --fail --location --retry 4 --retry-delay 3 \\
-            https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/pi3c10.pt \\
-            --output models/torch/pi3c10.pt
-          curl --fail --location --retry 4 --retry-delay 3 \\
-            https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/Wp3c10.pt \\
-            --output models/torch/Wp3c10.pt
-          curl --fail --location --retry 4 --retry-delay 3 \\
-            https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/vp_c10.pt \\
-            --output models/torch/vp_c10.pt
+          curl --fail --location --retry 4 --retry-delay 3 https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/pi3c10.pt --output models/torch/pi3c10.pt
+          curl --fail --location --retry 4 --retry-delay 3 https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/Wp3c10.pt --output models/torch/Wp3c10.pt
+          curl --fail --location --retry 4 --retry-delay 3 https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/vp_c10.pt --output models/torch/vp_c10.pt
           cat > "$RUNNER_TEMP/checkpoints.sha256" <<'SHA'
           3ec882117016018eeeeea115442a5a973cc969128d5da58ee1c38554b14220cc  models/torch/pi3c10.pt
           81527fdc01a23480c0f49d832d6e9b870e46e714c98f35cd564d08b46bb6046b  models/torch/Wp3c10.pt
