@@ -25,6 +25,10 @@ permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: apotheosis-android-cpython-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-python-smoke-apk:
     name: Build APK with embedded CPython native runtime
