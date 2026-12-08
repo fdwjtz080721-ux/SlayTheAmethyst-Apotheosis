@@ -61,20 +61,11 @@ internal object ApotheosisPythonRuntime {
             print('APOTHEOSIS_CHILD_OK:' + sys.version.split()[0])
         """.trimIndent()
 
-        val builder = ProcessBuilder(executable.absolutePath, "-c", smokeCode)
+        val builder = ProcessBuilder(executable.absolutePath, "--python-home", pythonHome.absolutePath, "-c", smokeCode)
             .directory(workingDirectory)
             .redirectErrorStream(true)
         val environment = builder.environment()
-        environment["PYTHONHOME"] = pythonHome.absolutePath
-        environment["PYTHONPATH"] = File(pythonHome, "site-packages").absolutePath
-        environment["PYTHONDONTWRITEBYTECODE"] = "1"
-        environment["PYTHONNOUSERSITE"] = "1"
         environment["TMPDIR"] = tempDir.absolutePath
-        val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
-        val inheritedLibraryPath = environment["LD_LIBRARY_PATH"].orEmpty()
-        environment["LD_LIBRARY_PATH"] = listOf(nativeLibraryDir, inheritedLibraryPath)
-            .filter { it.isNotBlank() }
-            .joinToString(File.pathSeparator)
 
         val process = try {
             builder.start()
