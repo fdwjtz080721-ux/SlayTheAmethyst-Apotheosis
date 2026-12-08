@@ -96,7 +96,7 @@ internal object ApotheosisPythonRuntime {
             throw IOException("Unable to start the packaged CPython child process: ${error.message}", error)
         }
         process.outputStream.bufferedWriter().use { writer ->
-            writer.write("PIPE_TEST\\n")
+            writer.write("PIPE_TEST\n")
             writer.flush()
         }
         val completed = process.waitFor(60, TimeUnit.SECONDS)
