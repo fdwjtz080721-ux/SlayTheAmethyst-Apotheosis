@@ -27,7 +27,9 @@ jobs:
           sed -i 's/"cpython-freethreading", //' numpy/pyproject.toml
       - name: Build Android ARM64 wheel
         uses: pypa/cibuildwheel@v4.3.5
-        
+        env:
+          CIBW_BEFORE_BUILD: "bash numpy/tools/wheels/cibw_before_build.sh numpy"
+          INSTALL_OPENBLAS: "false"
         with:
           package-dir: ./numpy
           output-dir: ./wheelhouse
