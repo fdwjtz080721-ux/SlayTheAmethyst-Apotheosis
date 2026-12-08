@@ -1,5 +1,7 @@
 package io.stamethyst.bridge;
 
+import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
@@ -73,6 +75,9 @@ public final class BootBridgeLauncher {
             long methodLookupStartNs = System.nanoTime();
             Method mainMethod = delegate.getMethod("main", String[].class);
             logElapsed("Resolved BootBridge delegate main", methodLookupStartNs);
+            if (DEFAULT_DELEGATE.equals(delegateClass)) {
+                configureMtsLoaderPaths(delegate);
+            }
             log("Invoking BootBridge delegate " + delegateClass);
             mainMethod.invoke(null, (Object) args);
         } catch (InvocationTargetException error) {
@@ -93,6 +98,26 @@ public final class BootBridgeLauncher {
             );
             throw error;
         }
+    }
+
+    private static void configureMtsLoaderPaths(Class<?> loaderClass) throws Exception {
+        File gameDir = new File(System.getProperty("user.dir", ".")).getAbsoluteFile();
+        File stsJar = new File(gameDir, "desktop-1.0.jar");
+        File modDir = new File(gameDir, "mods");
+        if (!stsJar.isFile()) {
+            throw new IllegalStateException("ModTheSpire game JAR is missing: " + stsJar.getAbsolutePath());
+        }
+        if (!modDir.isDirectory() && !modDir.mkdirs()) {
+            throw new IllegalStateException("ModTheSpire mod directory is unavailable: " + modDir.getAbsolutePath());
+        }
+        Field stsJarField = loaderClass.getField("STS_JAR");
+        Field modDirField = loaderClass.getField("MOD_DIR");
+        stsJarField.setAccessible(true);
+        modDirField.setAccessible(true);
+        stsJarField.set(null, stsJar);
+        modDirField.set(null, modDir);
+        log("Configured ModTheSpire paths: STS_JAR=" + stsJar.getAbsolutePath()
+                + " MOD_DIR=" + modDir.getAbsolutePath());
     }
 
     private static void log(String message) {
