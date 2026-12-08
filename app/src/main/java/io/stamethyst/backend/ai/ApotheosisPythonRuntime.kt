@@ -92,6 +92,8 @@ internal object ApotheosisPythonRuntime {
             ?: throw IOException("CPython child process returned no success marker: ${output.takeLast(4000)}")
     }
 
+    internal fun prepareForAgent(context: Context): File = preparePythonHome(context.applicationContext)
+
     private fun preparePythonHome(context: Context): File {
         val pythonHome = File(context.filesDir, "apotheosis-python")
         val stdlibMarker = File(pythonHome, "lib/python3.14/os.py")
