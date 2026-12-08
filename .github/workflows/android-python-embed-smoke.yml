@@ -8,6 +8,7 @@ on:
       - codex/apotheosis-integration-work
     paths:
       - ".github/workflows/android-python-embed-smoke.yml"
+      - "settings.gradle.kts"
       - "app/src/main/assets/apotheosis-python/**"
       - "app/src/main/jni/CMakeLists.txt"
       - "app/src/main/jni/apotheosis_python.c"
