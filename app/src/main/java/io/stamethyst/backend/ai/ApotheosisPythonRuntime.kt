@@ -64,8 +64,8 @@ internal object ApotheosisPythonRuntime {
             assert os.path.isfile(os.path.join(model, 'agent.npz'))
             net = Net.load(model)
             meta = json.loads(model_files(model)[0].read_text())
-            _, kinds, _ = configure(meta, 'all')
-            assert kinds == 'all', 'trained lookahead search configuration is unavailable'
+            _, kinds, _ = configure(meta, 'combat')
+            assert kinds == 'combat', 'trained combat lookahead search configuration is unavailable'
             del net
             print('ready', flush=True)
             message = sys.stdin.readline().strip()
