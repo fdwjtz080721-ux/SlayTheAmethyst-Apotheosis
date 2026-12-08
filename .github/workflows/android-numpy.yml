@@ -33,8 +33,7 @@ jobs:
 
       - name: Set NumPy Android long double format
         run: |
-          sed -i "s/meson.get_external_property('longdouble_format', 'UNKNOWN')/meson.get_external_property('longdouble_format', 'IEEE_QUAD_LE')/" numpy/_core/meson.build
-
+          sed -i "s/meson.get_external_property('longdouble_format', 'UNKNOWN')/meson.get_external_property('longdouble_format', 'IEEE_QUAD_LE')/" numpy/numpy/_core/meson.build
       - name: Build Android ARM64 wheel
         uses: pypa/cibuildwheel@v4.3.5
         env:
