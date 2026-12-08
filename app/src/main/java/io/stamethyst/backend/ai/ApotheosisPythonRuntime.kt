@@ -5,6 +5,7 @@ import android.system.Os
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * Embedded CPython runtime smoke test.
@@ -24,7 +25,78 @@ internal object ApotheosisPythonRuntime {
             System.loadLibrary("apotheosis_python")
             loaded = true
         }
-        return nativeSmokeTest(pythonHome.absolutePath)
+        val version = nativeSmokeTest(pythonHome.absolutePath)
+        val childVersion = processSmokeTest(appContext, pythonHome)
+        return "$version|child=$childVersion"
+    }
+
+    /**
+     * Proves the interpreter can also run as a real Android child process.
+     * CommunicationMod's protocol is built around Process stdin/stdout pipes;
+     * this executable is packaged in nativeLibraryDir because modern Android
+     * forbids execve() from the app's writable files directory.
+     */
+    private fun processSmokeTest(context: Context, pythonHome: File): String {
+        val executable = File(context.applicationInfo.nativeLibraryDir, "libapotheosis_python_exec.so")
+        if (!executable.isFile) {
+            throw IOException("Packaged CPython executable is missing: $executable")
+        }
+
+        val workingDirectory = File(pythonHome, "cwd")
+        if (!workingDirectory.isDirectory && !workingDirectory.mkdirs()) {
+            throw IOException("Unable to create CPython working directory: $workingDirectory")
+        }
+        val tempDir = File(context.cacheDir, "apotheosis-python-tmp")
+        if (!tempDir.exists() && !tempDir.mkdirs()) {
+            throw IOException("Unable to create CPython temporary directory: $tempDir")
+        }
+
+        val smokeCode = """
+            import os, sys, numpy as np, sts_env, sts_bridge.agent
+            assert np.asarray([1, 2, 3], dtype=np.int64).sum() == 6
+            assert sts_env.vocab_names(), 'sts_env native vocabularies are empty'
+            assert os.path.isfile(os.path.join(sys.prefix, 'models', 'pi3c10', 'agent.npz'))
+            assert os.path.isfile(os.path.join(sys.prefix, 'models', 'v_c10', 'agent.npz'))
+            assert os.path.isfile(os.path.join(sys.prefix, 'models', 'w_p3c10', 'agent.npz'))
+            print('APOTHEOSIS_CHILD_OK:' + sys.version.split()[0])
+        """.trimIndent()
+
+        val builder = ProcessBuilder(executable.absolutePath, "-c", smokeCode)
+            .directory(workingDirectory)
+            .redirectErrorStream(true)
+        val environment = builder.environment()
+        environment["PYTHONHOME"] = pythonHome.absolutePath
+        environment["PYTHONPATH"] = File(pythonHome, "site-packages").absolutePath
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
+        environment["PYTHONNOUSERSITE"] = "1"
+        environment["TMPDIR"] = tempDir.absolutePath
+        val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
+        val inheritedLibraryPath = environment["LD_LIBRARY_PATH"].orEmpty()
+        environment["LD_LIBRARY_PATH"] = listOf(nativeLibraryDir, inheritedLibraryPath)
+            .filter { it.isNotBlank() }
+            .joinToString(File.pathSeparator)
+
+        val process = try {
+            builder.start()
+        } catch (error: IOException) {
+            throw IOException("Unable to start the packaged CPython child process: ${error.message}", error)
+        }
+        val completed = process.waitFor(60, TimeUnit.SECONDS)
+        if (!completed) {
+            process.destroyForcibly()
+            process.waitFor()
+            throw IOException("Packaged CPython child process timed out after 60 seconds")
+        }
+
+        val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+        if (process.exitValue() != 0) {
+            throw IOException(
+                "Packaged CPython child process failed with exit ${process.exitValue()}: " +
+                    output.takeLast(4000)
+            )
+        }
+        val marker = Regex("APOTHEOSIS_CHILD_OK:([^\\\\s]+)").find(output)?.groupValues?.get(1)
+        return marker ?: throw IOException("CPython child process returned no success marker: ${output.takeLast(4000)}")
     }
 
     private fun preparePythonHome(context: Context): File {
