@@ -100,7 +100,8 @@ jobs:
           unzip -l "$ASSET_ROOT/mods/CommunicationMod.jar" | grep -F "communicationmod/CommunicationMod.class"
           python3 tools/patch_apotheosis_zh.py \
             "$ASSET_ROOT/mods/SelfStsBridge.jar" \
-            "$ASSET_ROOT/mods/CommunicationMod.jar"
+            "$ASSET_ROOT/mods/CommunicationMod.jar" \
+            "$SITE_PACKAGES/sts_bridge"
           unzip -t "$ASSET_ROOT/mods/SelfStsBridge.jar" >/dev/null
           unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
 
