@@ -95,8 +95,10 @@ internal object ApotheosisPythonRuntime {
                     output.takeLast(4000)
             )
         }
-        val marker = Regex("APOTHEOSIS_CHILD_OK:([^\\\\s]+)").find(output)?.groupValues?.get(1)
-        return marker ?: throw IOException("CPython child process returned no success marker: ${output.takeLast(4000)}")
+        val marker = output.lineSequence().firstOrNull { it.startsWith("APOTHEOSIS_CHILD_OK:") }
+            ?.substringAfter(":")?.trim()
+        return marker?.takeIf { it.isNotEmpty() }
+            ?: throw IOException("CPython child process returned no success marker: ${output.takeLast(4000)}")
     }
 
     private fun preparePythonHome(context: Context): File {
