@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import android.view.Display
 import io.stamethyst.BuildConfig
+import io.stamethyst.backend.ai.ApotheosisIntegrationManager
 import io.stamethyst.backend.easytier.EasyTierConnectionSnapshot
 import io.stamethyst.backend.easytier.EasyTierConnectionStatus
 import io.stamethyst.backend.easytier.EasyTierSessionController
@@ -488,6 +489,13 @@ object StsLaunchSpec {
         }
         val physicalWidth = Math.max(1, CallbackBridge.physicalWidth)
         val physicalHeight = Math.max(1, CallbackBridge.physicalHeight)
+        // Install and enable the pinned Apotheosis bridge only for normal MTS launches.
+        // Isolated smoke runs supply their own mod IDs and must remain hermetic.
+        val apotheosisIntegrationEnabled = if (launchMode == LAUNCH_MODE_MTS && mtsLaunchModIdsOverride == null) {
+            ApotheosisIntegrationManager.prepare(context)
+        } else {
+            false
+        }
         // Use the same IDs for display compatibility and MTS --mods, including isolated smoke runs.
         val launchMods = if (!isMtsLaunchMode(launchMode)) emptyList() else mtsLaunchModIdsOverride ?: try {
             ModManager.resolveLaunchModIds(context, performanceDeepDiagnostics)
@@ -775,6 +783,9 @@ object StsLaunchSpec {
         }
         args.add("-Damethyst.bridge.delegate=$bridgeDelegateMainClass")
         args.add("-Damethyst.bridge.mode=$launchMode")
+        if (apotheosisIntegrationEnabled) {
+            args.add("-Dselfsts.portal=open")
+        }
         args.add("-Damethyst.debug.force_jvm_crash=${if (forceJvmCrash) "true" else "false"}")
         args.add("-Damethyst.debug.force_runtime_crash=${if (BuildConfig.BUILD_TYPE == "debug" && forceRuntimeCrash) "true" else "false"}")
         // Bundled amethyst-runtime-compat reads these to enable and configure the autoplay driver.
