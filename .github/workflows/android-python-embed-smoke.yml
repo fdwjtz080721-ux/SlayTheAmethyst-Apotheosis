@@ -19,7 +19,8 @@ permissions:
 jobs:
   build-python-smoke-apk:
     name: Build APK with embedded CPython native runtime
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -79,7 +80,7 @@ jobs:
       - name: Run CPython initialization test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_5
