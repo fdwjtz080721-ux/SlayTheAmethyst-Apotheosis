@@ -1,0 +1,90 @@
+name: Android CPython Embed Smoke APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/apotheosis-integration-work
+    paths:
+      - ".github/workflows/android-python-embed-smoke.yml"
+      - "app/src/main/jni/CMakeLists.txt"
+      - "app/src/main/jni/apotheosis_python.c"
+      - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
+
+permissions:
+  contents: read
+
+jobs:
+  build-python-smoke-apk:
+    name: Build APK with embedded CPython native runtime
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download and stage official CPython Android ARM64 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://www.python.org/ftp/python/3.14.10/python-3.14.10-aarch64-linux-android.tar.gz \
+            --output "$RUNNER_TEMP/cpython-android.tar.gz"
+          mkdir -p "$RUNNER_TEMP/cpython"
+          tar -xzf "$RUNNER_TEMP/cpython-android.tar.gz" -C "$RUNNER_TEMP/cpython"
+
+          PREFIX="$RUNNER_TEMP/cpython/prefix"
+          JNI_PREFIX="app/src/main/jni/python/prefix"
+          ASSET_ROOT="app/src/main/assets/apotheosis-python"
+          JNI_LIBS="app/src/main/jniLibs/arm64-v8a"
+
+          test -f "$PREFIX/include/python3.14/Python.h"
+          test -f "$PREFIX/lib/libpython3.14.so"
+          test -f "$PREFIX/lib/python3.14/os.py"
+
+          mkdir -p "$JNI_PREFIX/include" "$JNI_PREFIX/lib" "$ASSET_ROOT/lib" "$JNI_LIBS"
+          cp -a "$PREFIX/include/python3.14" "$JNI_PREFIX/include/"
+          cp "$PREFIX/lib/libpython3.14.so" "$JNI_PREFIX/lib/"
+          cp -a "$PREFIX/lib/python3.14" "$ASSET_ROOT/lib/"
+
+          # These support CPython's bundled OpenSSL and SQLite extension modules.
+          find "$PREFIX/lib" -maxdepth 1 -type f -name 'lib*_python.so' \
+            -exec cp -v {} "$JNI_LIBS/" \;
+          cp "$PREFIX/lib/libpython3.14.so" "$JNI_LIBS/"
+
+          echo "Staged CPython runtime:"
+          du -sh "$ASSET_ROOT" "$JNI_PREFIX" "$JNI_LIBS"
+          ls -lh "$JNI_LIBS"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon :app:assembleDebug --stacktrace
+
+      - name: Verify CPython runtime is packaged in the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -l "$APK" > "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "lib/arm64-v8a/libapotheosis_python.so" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "lib/arm64-v8a/libpython3.14.so" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/lib/python3.14/os.py" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/lib/python3.14/lib-dynload/_socket.cpython-314-aarch64-linux-android.so" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "lib/arm64-v8a/libcrypto_python.so" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "lib/arm64-v8a/libssl_python.so" "$RUNNER_TEMP/apk-contents.txt"
+
+      - name: Upload CPython smoke APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlayTheAmethyst-cpython-smoke-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
