@@ -31,7 +31,8 @@ internal object ApotheosisPythonRuntime {
         val pythonHome = File(context.filesDir, "apotheosis-python")
         val stdlibMarker = File(pythonHome, "lib/python3.14/os.py")
         val readyMarker = File(pythonHome, ".runtime-ready")
-        if (!stdlibMarker.isFile || !readyMarker.isFile) {
+        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v1"
+        if (!stdlibMarker.isFile || !readyMarker.isFile || readyMarker.readText() != runtimeLayoutVersion) {
             if (pythonHome.exists() && !pythonHome.deleteRecursively()) {
                 throw IOException("Unable to clear incomplete CPython runtime at $pythonHome")
             }
@@ -40,7 +41,7 @@ internal object ApotheosisPythonRuntime {
                 throw IOException("CPython standard library is missing: $stdlibMarker")
             }
             File(pythonHome, "cwd").mkdirs()
-            readyMarker.writeText("cpython-3.14")
+            readyMarker.writeText(runtimeLayoutVersion)
         }
 
         val tempDir = File(context.cacheDir, "apotheosis-python-tmp")
