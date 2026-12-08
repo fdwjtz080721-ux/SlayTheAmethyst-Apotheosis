@@ -342,6 +342,7 @@ jobs:
           uv pip install --python .venv-torch/bin/python \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
+            --index-strategy unsafe-best-match \
             "torch==2.13.0+cpu"
           uv pip install --python .venv-torch/bin/python --no-deps dist/self_sts_engine*.whl
           .venv-torch/bin/python -c 'import torch; print("torch", torch.__version__, "cuda", torch.version.cuda); assert torch.version.cuda is None'
