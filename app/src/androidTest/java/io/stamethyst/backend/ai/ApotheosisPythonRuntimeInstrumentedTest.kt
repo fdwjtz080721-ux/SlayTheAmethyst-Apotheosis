@@ -40,6 +40,7 @@ class ApotheosisPythonRuntimeInstrumentedTest {
             assertTrue("Timed out waiting for :game process service", connected.await(60, TimeUnit.SECONDS))
             val version = checkNotNull(binderRef.get()).smokeTest()
             assertTrue("Unexpected CPython version: $version", version.startsWith("3.14."))
+            assertTrue("CPython child process did not pass its smoke test: $version", version.contains("|child=3.14."))
         } finally {
             context.unbindService(connection)
         }
