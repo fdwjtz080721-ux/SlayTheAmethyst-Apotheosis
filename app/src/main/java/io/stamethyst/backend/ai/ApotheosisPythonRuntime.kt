@@ -55,7 +55,8 @@ internal object ApotheosisPythonRuntime {
         val smokeCode = """
             import json, os, sys, numpy as np, sts_env, sts_bridge.agent
             from sts_bridge.net import Net, model_files
-            from sts_bridge.search import configure
+            from sts_bridge.search import Player, configure
+            from sts_bridge.shadow import env_config
             assert np.asarray([1, 2, 3], dtype=np.int64).sum() == 6
             assert sts_env.vocab_names(), 'sts_env native vocabularies are empty'
             assert os.path.isfile(os.path.join(sys.prefix, 'models', 'v_c10', 'agent.npz'))
@@ -64,8 +65,11 @@ internal object ApotheosisPythonRuntime {
             assert os.path.isfile(os.path.join(model, 'agent.npz'))
             net = Net.load(model)
             meta = json.loads(model_files(model)[0].read_text())
-            _, kinds, _ = configure(meta, 'combat')
+            search_kw, kinds, source = configure(meta, 'combat')
             assert kinds == 'combat', 'trained combat lookahead search configuration is unavailable'
+            cfg = env_config(20, meta['env_config'], 'none', True, False)
+            player = Player(net, search_kw, cfg, kinds, seed=0, procs=0, model=model, game_seed=1, source=source)
+            player.close()
             del net
             print('ready', flush=True)
             message = sys.stdin.readline().strip()
