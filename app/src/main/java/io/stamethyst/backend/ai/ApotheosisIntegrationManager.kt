@@ -42,7 +42,6 @@ internal object ApotheosisIntegrationManager {
 
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
         appendNativeLibraryPath(appContext, pythonHome)
-        ApotheosisPythonRuntime.validateChildProcess(appContext, pythonHome)
         val communicationMod = ensureBundledMod(
             appContext,
             COMMUNICATION_MOD_ASSET,
@@ -66,7 +65,11 @@ internal object ApotheosisIntegrationManager {
         }
 
         val jobFile = createAgentJob(appContext, pythonHome)
+        // Persist the exact command before the runtime smoke test. CommunicationMod
+        // reads SpireConfig once during mod initialization; the config must exist
+        // before the game JVM starts even if the smoke test later reports a runtime issue.
         writeCommunicationConfig(appContext, pythonHome, jobFile)
+        ApotheosisPythonRuntime.validateChildProcess(appContext, pythonHome)
         return true
     }
 
