@@ -63,15 +63,12 @@ internal object ApotheosisLinuxRuntime {
         val paths = paths(appContext)
         ensureNativeBinaries(appContext)
         ensureDirectories(paths)
+        val setupNeeded = !paths.readyMarker.isFile || paths.readyMarker.readText() != READY_VERSION
+        if (setupNeeded) ensureFreeSpace(appContext)
         stagePythonSources(pythonHome, paths)
         stageEngineWheel(appContext, paths)
         stageRecipe(appContext, paths)
         ensureWeights(paths, progressCallback)
-
-        val setupNeeded = !paths.readyMarker.isFile || paths.readyMarker.readText() != READY_VERSION
-        if (setupNeeded) {
-            ensureFreeSpace(appContext)
-        }
 
         if (!paths.rootfs.isDirectory) {
             progressCallback?.onProgress(96, "Installing Debian ARM64 Linux runtime")
@@ -114,6 +111,29 @@ internal object ApotheosisLinuxRuntime {
         }
 
         return paths
+    }
+
+    fun validate(context: Context, paths: Paths) {
+        validateFullSearchRuntime(context.applicationContext, paths)
+    }
+
+    fun agentCommand(context: Context, pythonHome: File, paths: Paths, jobFile: File): String {
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
+        val pythonExec = File(nativeDir, "libapotheosis_python_exec.so")
+        if (!pythonExec.isFile) throw IOException("Android CPython executable is missing: $pythonExec")
+        val guestJob = paths.guestPath(jobFile)
+        return listOf(
+            pythonExec.absolutePath,
+            "--python-home", pythonHome.absolutePath,
+            "-m", "sts_bridge.proot_wrapper",
+            "--native-lib-dir", nativeDir.absolutePath,
+            "--prefix", paths.prefix.absolutePath,
+            "--home", paths.home.absolutePath,
+            "--cache", paths.cache.absolutePath,
+            "--package", context.packageName,
+            "--data-root", paths.data.absolutePath,
+            "--job", guestJob
+        ).joinToString(" ")
     }
 
     fun paths(context: Context): Paths {
@@ -381,7 +401,7 @@ internal object ApotheosisLinuxRuntime {
         return text
     }
 
-    private fun validateFullSearchRuntime(context: Context, paths: Paths) {
+    fun validateFullSearchRuntime(context: Context, paths: Paths) {
         val validationJob = JSONObject().apply {
             put("search", "full")
             put("search_ckpt", "$GUEST_ROOT/models/torch/pi3c10.pt")
