@@ -41,7 +41,7 @@ internal object ApotheosisIntegrationManager {
         }
 
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
-        appendNativeLibraryPath(appContext)
+        appendNativeLibraryPath(appContext, pythonHome)
         ApotheosisPythonRuntime.validateChildProcess(appContext, pythonHome)
         val communicationMod = ensureBundledMod(
             appContext,
@@ -211,13 +211,10 @@ internal object ApotheosisIntegrationManager {
         writeAtomically(config, contents.toByteArray(StandardCharsets.ISO_8859_1))
     }
 
-    private fun appendNativeLibraryPath(context: Context) {
+    private fun appendNativeLibraryPath(context: Context, pythonHome: File) {
         val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
         val current = runCatching { Os.getenv("LD_LIBRARY_PATH") }.getOrNull().orEmpty()
-        val numpyLibraries = File(
-            ApotheosisPythonRuntime.prepareForAgent(context),
-            "site-packages/numpy.libs"
-        ).absolutePath
+        val numpyLibraries = File(pythonHome, "site-packages/numpy.libs").absolutePath
         val entries = (current.split(File.pathSeparator) + nativeLibraryDir + numpyLibraries)
             .filter { it.isNotBlank() }
             .distinct()
