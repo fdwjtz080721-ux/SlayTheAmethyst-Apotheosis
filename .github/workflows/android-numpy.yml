@@ -25,6 +25,8 @@ jobs:
 
       - name: Build Android ARM64 wheel
         uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_ENABLE: "cpython-prerelease,pypy"
         with:
           package-dir: ./numpy
           output-dir: ./wheelhouse
