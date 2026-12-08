@@ -80,6 +80,10 @@ jobs:
           cargo update -p numpy --precise 0.30.0
           cargo update -p pyo3 --precise 0.30.1
           cargo update -p pyo3-build-config --precise 0.30.1
+          - name: Patch NumPy array structure for 0.30
+        working-directory: apotheosis
+        run: |
+          sed -i 's/raw\.flags/raw.fields.flags/g; s/raw\.data/raw.fields.data/g' crates/sts-py/src/lib.rs
 
 
       - name: Build Apotheosis native engine
