@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import io.stamethyst.backend.crash.LatestLogCrashDetector
+import io.stamethyst.backend.ai.ApotheosisPythonRuntime
 import io.stamethyst.backend.mods.AgentPatchSmokeTestOutcome
 import io.stamethyst.backend.mods.AgentPatchSmokeTestProtocol
 import io.stamethyst.backend.mods.AgentPatchSmokeTestRequest
@@ -131,6 +132,25 @@ class AgentPatchSmokeTestService : Service() {
             return
         }
         AgentPatchSmokeTestProtocol.markRunActive(this)
+
+        // This service is declared with android:process=":game". Initializing here verifies
+        // CPython in the same Android process that will host the embedded game JVM.
+        try {
+            val pythonVersion = ApotheosisPythonRuntime.smokeTest(this)
+            Log.i(TAG, "Embedded CPython initialized in :game process: $pythonVersion")
+        } catch (error: Throwable) {
+            Log.e(TAG, "Embedded CPython initialization failed in :game process", error)
+            finish(
+                request = request,
+                startedAtMs = startedAtMs,
+                passed = false,
+                status = "python_runtime_failed",
+                reason = error.message ?: error.javaClass.simpleName,
+                reachedMainMenu = false,
+            )
+            return
+        }
+
         acquireWakeLock(request.timeoutMs)
 
         if (!GameProcessLaunchGuard.tryAcquire(LAUNCH_GUARD_TOKEN)) {
