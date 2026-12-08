@@ -41,6 +41,7 @@ internal object ApotheosisIntegrationManager {
         }
 
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
+        ApotheosisPythonRuntime.validateChildProcess(appContext, pythonHome)
         val communicationMod = ensureBundledMod(
             appContext,
             COMMUNICATION_MOD_ASSET,
