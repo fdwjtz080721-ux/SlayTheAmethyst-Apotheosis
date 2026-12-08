@@ -124,3 +124,23 @@ target_link_libraries(
     PRIVATE
     awt_headless
 )
+
+# Optional embedded CPython runtime. CI stages the official Android CPython
+# distribution under jni/python/prefix before configuring CMake. Keeping this
+# conditional preserves ordinary launcher builds that do not bundle Python.
+set(APOTHEOSIS_PYTHON_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/python/prefix")
+if(EXISTS "${APOTHEOSIS_PYTHON_PREFIX}/include/python3.14/Python.h" AND
+   EXISTS "${APOTHEOSIS_PYTHON_PREFIX}/lib/libpython3.14.so")
+    add_library(apotheosis_python SHARED apotheosis_python.c)
+    target_include_directories(
+        apotheosis_python
+        PRIVATE
+        "${APOTHEOSIS_PYTHON_PREFIX}/include/python3.14"
+    )
+    target_link_directories(
+        apotheosis_python
+        PRIVATE
+        "${APOTHEOSIS_PYTHON_PREFIX}/lib"
+    )
+    target_link_libraries(apotheosis_python PRIVATE python3.14 log)
+endif()
