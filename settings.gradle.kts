@@ -4,6 +4,10 @@ pluginManagement {
     includeBuild("gradle/build-logic")
     repositories {
         google()
+        // Google-hosted Maven Central mirror reduces failures from Maven Central 429s in CI.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -17,6 +21,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Keep Maven Central as fallback if the mirror is temporarily unavailable.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
     }
 }
