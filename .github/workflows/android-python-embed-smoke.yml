@@ -12,6 +12,7 @@ on:
       - "app/src/main/jni/CMakeLists.txt"
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/jni/apotheosis_python_exec.c"
+      - "tools/stage_apotheosis_native_extensions.py"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisIntegrationManager.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
@@ -153,7 +154,12 @@ jobs:
             -exec cp -v {} "$JNI_LIBS/" \;
           cp "$PREFIX/lib/libpython3.14.so" "$JNI_LIBS/"
 
-          echo "Staged CPython runtime:"
+          # Move every Python extension ELF into APK nativeLibraryDir and
+          # leave a manifest so runtime extraction can create symlinks back
+          # into the package tree. Android blocks dlopen from writable filesDir.
+          python3 tools/stage_apotheosis_native_extensions.py "$ASSET_ROOT" "$JNI_LIBS"
+
+          echo "Staged CPython runtime and signed extension modules:"
           du -sh "$ASSET_ROOT" "$JNI_PREFIX" "$JNI_LIBS"
           ls -lh "$JNI_LIBS"
 
@@ -219,11 +225,10 @@ jobs:
           readelf -l "$RUNNER_TEMP/apotheosis_python_exec" | grep -F "INTERP"
           grep -F "lib/arm64-v8a/libpython3.14.so" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/lib/python3.14/os.py" "$RUNNER_TEMP/apk-contents.txt"
-          grep -F "assets/apotheosis-python/lib/python3.14/lib-dynload/_socket.cpython-314-aarch64-linux-android.so" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/native-libraries.json" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "lib/arm64-v8a/libcrypto_python.so" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "lib/arm64-v8a/libssl_python.so" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/site-packages/numpy/__init__.py" "$RUNNER_TEMP/apk-contents.txt"
-          grep -F "assets/apotheosis-python/site-packages/sts_env/_native.abi3.so" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/site-packages/sts_bridge/agent.py" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/mods/SelfStsBridge.jar" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/mods/SelfStsLaunch.jar" "$RUNNER_TEMP/apk-contents.txt"
@@ -231,6 +236,26 @@ jobs:
           grep -F "assets/apotheosis-python/models/pi3c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/models/v_c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/models/w_p3c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
+          python3 - "$APK" <<'PY'
+          import json
+          import sys
+          import zipfile
+
+          apk = sys.argv[1]
+          with zipfile.ZipFile(apk) as archive:
+              names = set(archive.namelist())
+              manifest = json.loads(archive.read("assets/apotheosis-python/native-libraries.json"))
+              required = [
+                  "lib/python3.14/lib-dynload/_socket.cpython-314-aarch64-linux-android.so",
+                  "site-packages/sts_env/_native.abi3.so",
+              ]
+              for relative in required:
+                  assert relative in manifest, f"native extension missing from manifest: {relative}"
+              for relative, staged_name in manifest.items():
+                  apk_name = f"lib/arm64-v8a/{staged_name}"
+                  assert apk_name in names, f"staged native extension missing from APK: {relative} -> {apk_name}"
+              print(f"Verified {len(manifest)} Python extension/dependency links in APK")
+          PY
 
       - name: Upload CPython smoke APK
         uses: actions/upload-artifact@v4
