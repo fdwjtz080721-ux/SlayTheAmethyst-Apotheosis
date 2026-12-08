@@ -72,6 +72,21 @@ jobs:
           find "$ROOT" -type f -name '*.so' -printf '%p\n' | sort | head -200 | tee -a "$REPORT"
 
           echo | tee -a "$REPORT"
+          echo | tee -a "$REPORT"
+          echo "Python headers:" | tee -a "$REPORT"
+          find "$ROOT" -type f -path '*/include/python3.14/Python.h' -print | tee -a "$REPORT"
+
+          echo | tee -a "$REPORT"
+          echo "Shared-library dependency entries:" | tee -a "$REPORT"
+          while IFS= read -r so; do
+            echo "### $so" | tee -a "$REPORT"
+            readelf -d "$so" 2>/dev/null | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' | tee -a "$REPORT" || true
+          done < <(find "$ROOT" -type f -name '*.so' | sort)
+
+          echo | tee -a "$REPORT"
+          echo "Symlinks:" | tee -a "$REPORT"
+          find "$ROOT" -type l -printf '%p -> %l\\n' | sort | tee -a "$REPORT"
+
           echo "Archive and extracted sizes:" | tee -a "$REPORT"
           du -h "$RUNNER_TEMP/cpython-android.tar.gz" | tee -a "$REPORT"
           du -sh "$ROOT" | tee -a "$REPORT"
