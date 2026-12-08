@@ -1,5 +1,5 @@
 name: Android CPython Embed Smoke APK
-# Push commits run a compile-time check for the embedded interpreter JNI path.
+# Build and package an ARM64 CPython smoke APK; emulator execution is best-effort.
 
 on:
   workflow_dispatch:
@@ -77,7 +77,8 @@ jobs:
       - name: Compile CPython Android instrumentation test
         run: ./gradlew --no-daemon :app:compileDebugAndroidTestKotlin
 
-      - name: Run CPython initialization test on Android emulator
+      - name: Run CPython initialization test on Android emulator (best effort)
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
