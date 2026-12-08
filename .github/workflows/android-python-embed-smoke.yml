@@ -1,4 +1,5 @@
 name: Android CPython Embed Smoke APK
+# Push commits run a compile-time check for the embedded interpreter JNI path.
 
 on:
   workflow_dispatch:
