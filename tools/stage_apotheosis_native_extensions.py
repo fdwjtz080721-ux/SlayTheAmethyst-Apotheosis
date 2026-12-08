@@ -26,13 +26,10 @@ for source in sorted(asset_root.rglob("*")):
         continue
     relative = source.relative_to(asset_root).as_posix()
 
-    if relative.startswith("site-packages/numpy.libs/"):
-        # These are DT_NEEDED dependencies, not Python extension modules.
-        # Preserve their SONAME filenames in nativeLibraryDir.
-        staged_name = name
-    elif relative.startswith("lib/python3.14/lib-dynload/") or relative.startswith("site-packages/"):
+    if relative.startswith("lib/python3.14/lib-dynload/") or relative.startswith("site-packages/"):
         # The Android packager extracts lib*.so from jniLibs. Give each
-        # extension a unique lib-prefixed filename and map its import path.
+        # extension/dependency a unique lib-prefixed filename and map its
+        # original import/SONAME path back to that signed native file.
         digest = hashlib.sha256(relative.encode("utf-8")).hexdigest()[:20]
         staged_name = f"libpy_{digest}.so"
     else:
