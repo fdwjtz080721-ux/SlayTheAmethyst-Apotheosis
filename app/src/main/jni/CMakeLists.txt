@@ -143,4 +143,37 @@ if(EXISTS "${APOTHEOSIS_PYTHON_PREFIX}/include/python3.14/Python.h" AND
         "${APOTHEOSIS_PYTHON_PREFIX}/lib"
     )
     target_link_libraries(apotheosis_python PRIVATE python3.14 log)
+
+    # CommunicationMod expects a child process with stdin/stdout pipes. Build
+    # a tiny CPython PIE executable and package it as a native library so
+    # Android permits ProcessBuilder to execute it from nativeLibraryDir.
+    add_executable(apotheosis_python_exec apotheosis_python_exec.c)
+    set_target_properties(
+        apotheosis_python_exec
+        PROPERTIES
+        PREFIX "lib"
+        SUFFIX ".so"
+    )
+    target_include_directories(
+        apotheosis_python_exec
+        PRIVATE
+        "${APOTHEOSIS_PYTHON_PREFIX}/include/python3.14"
+    )
+    target_link_directories(
+        apotheosis_python_exec
+        PRIVATE
+        "${APOTHEOSIS_PYTHON_PREFIX}/lib"
+    )
+    target_link_libraries(apotheosis_python_exec PRIVATE python3.14)
+    target_link_options(apotheosis_python_exec PRIVATE "-Wl,-rpath,\\$ORIGIN")
+    add_custom_command(
+        TARGET apotheosis_python_exec
+        POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "$<TARGET_FILE:apotheosis_python_exec>"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/libapotheosis_python_exec.so"
+        COMMENT "Stage executable CPython launcher into APK native libraries"
+    )
 endif()
