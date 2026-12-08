@@ -107,10 +107,12 @@ def main() -> None:
             apk, ASSET_PREFIX + "mods/SelfStsBridge.jar"
         )))
         with bridge_jar:
-            require(
-                any(name.endswith(".class") and "SelfStsBridge" in name for name in bridge_jar.namelist()),
-                "SelfStsBridge JAR has no bridge class",
-            )
+            bridge_names = set(bridge_jar.namelist())
+            require("selfsts/bridge/Advisor.class" in bridge_names, "SelfStsBridge JAR lacks its advisor class")
+            require("selfsts/bridge/PortalGatePatch.class" in bridge_names, "SelfStsBridge JAR lacks its game bridge patch")
+            bridge_manifest = json.loads(bridge_jar.read("ModTheSpire.json"))
+            require(bridge_manifest.get("modid") == "selfstsbridge", "SelfStsBridge mod ID is incorrect")
+            require(bridge_manifest.get("version") == "0.20.0", "SelfStsBridge version is incorrect")
         comm_jar = zipfile.ZipFile(io.BytesIO(read_entry(
             apk, ASSET_PREFIX + "mods/CommunicationMod.jar"
         )))
