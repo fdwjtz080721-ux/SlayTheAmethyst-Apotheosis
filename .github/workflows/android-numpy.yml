@@ -22,7 +22,9 @@ jobs:
           repository: numpy/numpy
           ref: v2.4.2
           path: numpy
-
+      - name: Fix NumPy cibuildwheel configuration
+        run: |
+          sed -i 's/"cpython-freethreading", //' numpy/pyproject.toml
       - name: Build Android ARM64 wheel
         uses: pypa/cibuildwheel@v4.3.5
         env:
