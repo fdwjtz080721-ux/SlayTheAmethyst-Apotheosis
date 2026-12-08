@@ -13,6 +13,8 @@ on:
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/jni/apotheosis_python_exec.c"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
+      - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisIntegrationManager.kt"
+      - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntimeTestService.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/AgentPatchSmokeTestService.kt"
       - "app/src/androidTest/java/io/stamethyst/backend/ai/ApotheosisPythonRuntimeInstrumentedTest.kt"
