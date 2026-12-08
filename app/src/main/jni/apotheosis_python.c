@@ -86,11 +86,14 @@ Java_io_stamethyst_backend_ai_ApotheosisPythonRuntime_nativeSmokeTest(
         if (!PyStatus_Exception(status)) {
             status = Py_InitializeFromConfig(&config);
         }
+        char status_message[1024] = "CPython initialization failed";
+        if (PyStatus_Exception(status) && status.err_msg != NULL) {
+            snprintf(status_message, sizeof(status_message), "%s", status.err_msg);
+        }
         PyConfig_Clear(&config);
 
         if (PyStatus_Exception(status)) {
-            const char *message = status.err_msg != NULL ? status.err_msg : "CPython initialization failed";
-            throw_runtime_exception(env, message);
+            throw_runtime_exception(env, status_message);
             (*env)->ReleaseStringUTFChars(env, home, home_utf8);
             return NULL;
         }
