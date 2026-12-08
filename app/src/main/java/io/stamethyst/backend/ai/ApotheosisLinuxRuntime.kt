@@ -134,7 +134,7 @@ internal object ApotheosisLinuxRuntime {
         val pythonExec = File(nativeDir, "libapotheosis_python_exec.so")
         if (!pythonExec.isFile) throw IOException("Android CPython executable is missing: $pythonExec")
         val guestJob = paths.guestPath(jobFile)
-        return listOf(
+        val command = mutableListOf(
             pythonExec.absolutePath,
             "--python-home", pythonHome.absolutePath,
             "-m", "sts_bridge.proot_wrapper",
@@ -143,10 +143,14 @@ internal object ApotheosisLinuxRuntime {
             "--home", paths.home.absolutePath,
             "--cache", paths.cache.absolutePath,
             "--package", context.packageName,
-            "--data-root", paths.data.absolutePath,
-            "--dns-servers", dnsServers(context),
-            "--job", guestJob
-        ).joinToString(" ")
+            "--data-root", paths.data.absolutePath
+        )
+        val dns = dnsServers(context)
+        if (dns.isNotBlank()) {
+            command += listOf("--dns-servers", dns)
+        }
+        command += listOf("--job", guestJob)
+        return command.joinToString(" ")
     }
 
     private fun dnsServers(context: Context): String {
