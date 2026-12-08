@@ -31,7 +31,9 @@ jobs:
       - name: Build Android ARM64 wheel
         uses: pypa/cibuildwheel@v4.3.5
         env:
+          CIBW_BEFORE_BUILD_ANDROID: "bash numpy/tools/wheels/cibw_before_build.sh numpy"
           CIBW_CONFIG_SETTINGS_ANDROID: "setup-args=-Dallow-noblas=true setup-args=-Duse-ilp64=false"
+          INSTALL_OPENBLAS: "false"
         with:
           package-dir: ./numpy
           output-dir: ./wheelhouse
