@@ -5,6 +5,7 @@ import android.system.Os
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
@@ -118,7 +119,8 @@ internal object ApotheosisPythonRuntime {
         val pythonHome = File(context.filesDir, "apotheosis-python")
         val stdlibMarker = File(pythonHome, "lib/python3.14/os.py")
         val readyMarker = File(pythonHome, ".runtime-ready")
-        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v1"
+        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v2-native-links"
+        val nativeLibraries = readNativeLibraryMap(context)
         if (!stdlibMarker.isFile || !readyMarker.isFile || readyMarker.readText() != runtimeLayoutVersion) {
             if (pythonHome.exists() && !pythonHome.deleteRecursively()) {
                 throw IOException("Unable to clear incomplete CPython runtime at $pythonHome")
@@ -128,8 +130,12 @@ internal object ApotheosisPythonRuntime {
                 throw IOException("CPython standard library is missing: $stdlibMarker")
             }
             File(pythonHome, "cwd").mkdirs()
-            readyMarker.writeText(runtimeLayoutVersion)
         }
+        // Extension modules must resolve to signed APK native libraries. A
+        // symlink keeps Python's expected import filename while the real ELF
+        // lives under nativeLibraryDir, not writable filesDir.
+        linkNativeLibraries(context, pythonHome, nativeLibraries)
+        readyMarker.writeText(runtimeLayoutVersion)
 
         val tempDir = File(context.cacheDir, "apotheosis-python-tmp")
         if (!tempDir.exists() && !tempDir.mkdirs()) {
@@ -137,6 +143,45 @@ internal object ApotheosisPythonRuntime {
         }
         Os.setenv("TMPDIR", tempDir.absolutePath, false)
         return pythonHome
+    }
+
+    private fun readNativeLibraryMap(context: Context): Map<String, String> {
+        val text = context.assets.open("apotheosis-python/native-libraries.json")
+            .bufferedReader()
+            .use { it.readText() }
+        val json = JSONObject(text)
+        val result = LinkedHashMap<String, String>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = json.getString(key)
+        }
+        if (result.isEmpty()) {
+            throw IOException("Apotheosis native-library manifest is empty")
+        }
+        return result
+    }
+
+    private fun linkNativeLibraries(context: Context, pythonHome: File, nativeLibraries: Map<String, String>) {
+        val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
+        for ((relativePath, nativeName) in nativeLibraries) {
+            val nativeFile = File(nativeLibraryDir, nativeName)
+            if (!nativeFile.isFile) {
+                throw IOException("APK native extension is missing: $nativeFile (for $relativePath)")
+            }
+            val link = File(pythonHome, relativePath)
+            val parent = link.parentFile
+                ?: throw IOException("Native extension has no parent directory: $link")
+            if (!parent.exists() && !parent.mkdirs()) {
+                throw IOException("Unable to create Python extension directory: $parent")
+            }
+            runCatching { Os.unlink(link.absolutePath) }
+            try {
+                Os.symlink(nativeFile.absolutePath, link.absolutePath)
+            } catch (error: Exception) {
+                throw IOException("Unable to link Python extension $relativePath to $nativeFile", error)
+            }
+        }
     }
 
     private fun extractAssetTree(context: Context, assetPath: String, targetDir: File) {
