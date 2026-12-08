@@ -16,8 +16,9 @@ import java.security.SecureRandom
  * Installs the pinned Apotheosis game-side mods and prepares the same job /
  * CommunicationMod command that the upstream desktop launcher writes.
  *
- * CommunicationMod remains unmodified: it starts the packaged CPython PIE
- * executable from nativeLibraryDir and speaks its normal stdin/stdout protocol.
+ * CommunicationMod remains unmodified: the packaged Android CPython wrapper
+ * execs PRoot, which starts the original Linux ARM64 full-search agent and
+ * preserves CommunicationMod's normal stdin/stdout protocol.
  */
 internal object ApotheosisIntegrationManager {
     private const val COMMUNICATION_MOD_ID = "communicationmod"
@@ -42,6 +43,7 @@ internal object ApotheosisIntegrationManager {
 
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
         appendNativeLibraryPath(appContext, pythonHome)
+        val linuxPaths = ApotheosisLinuxRuntime.prepareForAgent(appContext, pythonHome)
         val communicationMod = ensureBundledMod(
             appContext,
             COMMUNICATION_MOD_ASSET,
@@ -64,11 +66,11 @@ internal object ApotheosisIntegrationManager {
             throw IOException("Apotheosis mods were installed but could not be enabled in ModTheSpire")
         }
 
-        val jobFile = createAgentJob(appContext, pythonHome)
+        val jobFile = createAgentJob(appContext, linuxPaths)
         // Persist the exact command before the runtime smoke test. CommunicationMod
         // reads SpireConfig once during mod initialization; the config must exist
         // before the game JVM starts even if the smoke test later reports a runtime issue.
-        writeCommunicationConfig(appContext, pythonHome, jobFile)
+        writeCommunicationConfig(appContext, pythonHome, linuxPaths, jobFile)
         ApotheosisPythonRuntime.validateChildProcess(appContext, pythonHome)
         return true
     }
@@ -134,8 +136,8 @@ internal object ApotheosisIntegrationManager {
         return found.single().jarFile
     }
 
-    private fun createAgentJob(context: Context, pythonHome: File): File {
-        val runRoot = File(RuntimePaths.stsRoot(context), "runs/apotheosis")
+    private fun createAgentJob(context: Context, paths: ApotheosisLinuxRuntime.Paths): File {
+        val runRoot = File(paths.data, "runs/apotheosis")
         if (!runRoot.exists() && !runRoot.mkdirs()) {
             throw IOException("Unable to create Apotheosis run directory: $runRoot")
         }
@@ -147,9 +149,15 @@ internal object ApotheosisIntegrationManager {
         var seedLong = secureRandom.nextLong()
         if (seedLong == 0L) seedLong = 1L
         val seed = encodeSeed(seedLong)
-        val modelDirectory = File(pythonHome, "models/pi3c10")
+        val modelDirectory = File(paths.data, "models/pi3c10")
         if (!File(modelDirectory, "agent.json").isFile || !File(modelDirectory, "agent.npz").isFile) {
             throw IOException("Apotheosis default model is incomplete: $modelDirectory")
+        }
+        val torchDirectory = File(paths.data, "models/torch")
+        for (name in listOf("pi3c10.pt", "Wp3c10.pt", "vp_c10.pt", "recipe_full.json")) {
+            if (!File(torchDirectory, name).isFile) {
+                throw IOException("Apotheosis full-search asset is missing: ${File(torchDirectory, name)}")
+            }
         }
 
         val job = JSONObject()
@@ -159,16 +167,27 @@ internal object ApotheosisIntegrationManager {
             .put("ascension", 20)
             .put("policy", "net")
             .put("policy_seed", 0)
-            .put("model", modelDirectory.absolutePath)
-            .put("search", "off")
+            .put("model", paths.guestPath(modelDirectory))
+            .put("search", "full")
+            .put("search_ckpt", paths.guestPath(File(torchDirectory, "pi3c10.pt")))
+            .put("search_recipe", paths.guestPath(File(torchDirectory, "recipe_full.json")))
+            .put("search_device", "cpu")
+            .put("search_seed", 0)
+            .put(
+                "search_nets",
+                JSONObject()
+                    .put("combat_v_net", paths.guestPath(File(torchDirectory, "vp_c10.pt")))
+                    .put("combat_w_net", paths.guestPath(File(torchDirectory, "Wp3c10.pt")))
+                    .put("macro_w_net", paths.guestPath(File(torchDirectory, "Wp3c10.pt")))
+            )
+            .put("search_trace", paths.guestPath(File(runDirectory, "search_trace.ndjson")))
             .put("predict", false)
             .put("search_procs", 0)
-            .put("search_seed", 0)
             .put("fps", 60)
             .put("pause", false)
             .put("delay", 0.15)
             .put("actions", JSONArray())
-            .put("out", runDirectory.absolutePath)
+            .put("out", paths.guestPath(runDirectory))
             .put("stop", "none")
             .put("final_act", true)
             .put("open_portal", true)
@@ -190,29 +209,35 @@ internal object ApotheosisIntegrationManager {
         return encoded.reverse().toString()
     }
 
-    private fun writeCommunicationConfig(context: Context, pythonHome: File, jobFile: File) {
-        val executable = File(context.applicationInfo.nativeLibraryDir, "libapotheosis_python_exec.so")
-        if (!executable.isFile) {
-            throw IOException("Packaged CPython executable is missing: $executable")
-        }
-        val commandParts = listOf(
-            executable.absolutePath,
-            "--python-home",
+    private fun writeCommunicationConfig(
+        context: Context,
+        pythonHome: File,
+        paths: ApotheosisLinuxRuntime.Paths,
+        jobFile: File
+    ) {
+        val nativeDir = context.applicationInfo.nativeLibraryDir
+        val pathParts = listOf(
+            File(nativeDir, "libapotheosis_python_exec.so").absolutePath,
             pythonHome.absolutePath,
-            "-m",
-            "sts_bridge.agent",
-            jobFile.absolutePath
+            nativeDir,
+            paths.prefix.absolutePath,
+            paths.home.absolutePath,
+            paths.cache.absolutePath,
+            context.packageName,
+            paths.data.absolutePath,
+            paths.guestPath(jobFile)
         )
-        if (commandParts.any { part -> part.any { ch -> ch.isWhitespace() } || part.contains('\\') }) {
+        if (pathParts.any { part -> part.any { ch -> ch.isWhitespace() } || part.contains('\\\\') }) {
             throw IOException("Apotheosis runtime paths contain whitespace or backslashes, which CommunicationMod cannot parse")
         }
+        val command = ApotheosisLinuxRuntime.agentCommand(context, pythonHome, paths, jobFile)
 
         val config = File(
             RuntimePaths.stsHome(context),
             ".config/ModTheSpire/CommunicationMod/config.properties"
         )
         val contents = buildString {
-            append("command=").append(commandParts.joinToString(" ")).append('\n')
+            append("command=").append(command).append('\n')
             append("runAtGameStart=true\n")
             append("verbose=false\n")
             append("maxInitializationTimeout=60\n")

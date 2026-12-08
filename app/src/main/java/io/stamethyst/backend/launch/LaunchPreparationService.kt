@@ -1,6 +1,8 @@
 package io.stamethyst.backend.launch
 
 import android.content.Context
+import io.stamethyst.backend.ai.ApotheosisLinuxRuntime
+import io.stamethyst.backend.ai.ApotheosisPythonRuntime
 import io.stamethyst.R
 import io.stamethyst.backend.diag.MemoryDiagnosticsLogger
 import io.stamethyst.backend.launch.ComponentInstaller
@@ -110,6 +112,14 @@ object LaunchPreparationService {
                 performanceDeepDiagnosticsOverride
             )
             OptionalModStorageCoordinator.prepareMtsModFileList(context, launchSnapshot)
+            throwIfInterrupted()
+            reportProgress(
+                progressCallback,
+                97,
+                context.progressText(R.string.startup_progress_preparing_apotheosis_full_search)
+            )
+            val pythonHome = ApotheosisPythonRuntime.prepareForAgent(context)
+            ApotheosisLinuxRuntime.prepareForAgent(context, pythonHome, mapProgressRange(progressCallback, 97, 99))
             SteamEnvironmentSync.syncForLaunch(context)
             MemoryDiagnosticsLogger.logModSnapshot(
                 context = context,

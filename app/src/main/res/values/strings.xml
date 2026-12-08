@@ -3507,4 +3507,5 @@ Patch rule: keep Ori full-resolution glow/bloom rendering, but replace the blur 
     <string name="settings_mts_cache_card_library_desc">Pros: reach the main menu faster. Cons: the library opens more slowly the first time.</string>
     <string name="settings_mts_cache_splash_title">Shorten the startup logo animation</string>
     <string name="settings_mts_cache_splash_desc">Pros: shorter wait for the startup animation. Cons: the logo is shown for less time.</string>
+    <string name="startup_progress_preparing_apotheosis_full_search">Preparing Apotheosis full-search runtime</string>
 </resources>

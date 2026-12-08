@@ -358,6 +358,10 @@ internal object ApotheosisLinuxRuntime {
         environment["PATH"] = "${paths.prefix.absolutePath}/bin:/system/bin:/system/xbin"
         environment["LANG"] = "C.UTF-8"
         environment["TERM"] = "xterm-256color"
+        val nativeDir = context.applicationInfo.nativeLibraryDir
+        val existingLibraryPath = environment["LD_LIBRARY_PATH"].orEmpty()
+        environment["LD_LIBRARY_PATH"] = (existingLibraryPath.split(File.pathSeparator) + nativeDir)
+            .filter { it.isNotBlank() }.distinct().joinToString(File.pathSeparator)
 
         val logFile = File(paths.root, "setup.log")
         val output = StringBuilder()

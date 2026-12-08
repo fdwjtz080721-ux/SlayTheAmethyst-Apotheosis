@@ -3502,4 +3502,5 @@
     <string name="settings_mts_cache_card_library_desc">优点：更快进入主菜单。缺点：首次打开图鉴更慢。</string>
     <string name="settings_mts_cache_splash_title">缩短启动标志动画</string>
     <string name="settings_mts_cache_splash_desc">优点：缩短启动动画等待。缺点：标志展示时间更短。</string>
+    <string name="startup_progress_preparing_apotheosis_full_search">正在准备 Apotheosis 完整搜索运行环境</string>
 </resources>

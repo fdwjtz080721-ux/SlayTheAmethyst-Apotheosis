@@ -3502,4 +3502,5 @@
     <string name="main_mod_workshop_jar_selection_message">%1$s 包含多個 jar 檔案。請選擇要匯入的檔案。</string>
     <string name="main_mod_workshop_jar_selection_empty">請至少選擇一個 jar 檔案。</string>
     <string name="main_mod_workshop_jar_selection_confirm">匯入所選</string>
+    <string name="startup_progress_preparing_apotheosis_full_search">正在準備 Apotheosis 完整搜尋執行環境</string>
 </resources>
