@@ -35,19 +35,28 @@ def main() -> None:
     shadow = Shadow(1, 20, env_base=meta["env_config"], stop="none", final_act=True, free_kill=False)
     player = from_job(job, cfg)
     try:
-        action = player(shadow)
-        mask = shadow.mask()
-        assert 0 <= action < len(mask) and bool(mask[action]), f"illegal action {action}"
-        assert player.records and player.records[-1].get("searched"), f"root was not searched: {player.records}"
-        print(json.dumps({
-            "result": "FULL_SEARCH_DECISION_OK",
-            "action": action,
-            "kind": player.records[-1]["kind"],
-            "seconds": player.records[-1]["seconds"],
-            "searched": player.records[-1]["searched"],
-            "device": str(player.device),
-            "settings": player.kw,
-        }, indent=2))
+        result = None
+        for forced_steps in range(32):
+            action = int(player(shadow))
+            mask = shadow.mask()
+            assert 0 <= action < len(mask) and bool(mask[action]), f"illegal action {action}"
+            record = player.records[-1]
+            if record.get("searched"):
+                result = {
+                    "result": "FULL_SEARCH_DECISION_OK",
+                    "action": action,
+                    "kind": record["kind"],
+                    "seconds": record["seconds"],
+                    "searched": record["searched"],
+                    "leaves": record.get("leaves"),
+                    "forced_steps_before_search": forced_steps,
+                    "device": str(player.device),
+                }
+                break
+            shadow.step(action)
+            assert not shadow.done, "shadow ended before reaching a searched decision"
+        assert result is not None, f"no searchable decision reached: {player.records}"
+        print(json.dumps(result, indent=2))
     finally:
         player.close()
 
