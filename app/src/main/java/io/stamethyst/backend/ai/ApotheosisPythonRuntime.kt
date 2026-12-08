@@ -135,7 +135,7 @@ internal object ApotheosisPythonRuntime {
         val pythonHome = File(context.filesDir, "apotheosis-python")
         val stdlibMarker = File(pythonHome, "lib/python3.14/os.py")
         val readyMarker = File(pythonHome, ".runtime-ready")
-        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v2-native-links"
+        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v3-proot-wrapper"
         val nativeLibraries = readNativeLibraryMap(context)
         if (!stdlibMarker.isFile || !readyMarker.isFile || readyMarker.readText() != runtimeLayoutVersion) {
             if (pythonHome.exists() && !pythonHome.deleteRecursively()) {
