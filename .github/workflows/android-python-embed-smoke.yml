@@ -15,6 +15,7 @@ on:
       - "app/src/main/jni/apotheosis_python_exec.c"
       - "tools/stage_apotheosis_native_extensions.py"
       - "tools/patch_apotheosis_zh.py"
+      - "tools/patch_apotheosis_search.py"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisPythonRuntime.kt"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisIntegrationManager.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
@@ -103,6 +104,8 @@ jobs:
             "$ASSET_ROOT/mods/SelfStsBridge.jar" \
             "$ASSET_ROOT/mods/CommunicationMod.jar" \
             "$SITE_PACKAGES/sts_bridge"
+          python3 tools/patch_apotheosis_search.py "$SITE_PACKAGES/sts_bridge/search_torch.py"
+          python3 -m py_compile "$SITE_PACKAGES/sts_bridge/search_torch.py"
           unzip -t "$ASSET_ROOT/mods/SelfStsBridge.jar" >/dev/null
           unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
 
