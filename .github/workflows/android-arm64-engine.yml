@@ -1,0 +1,60 @@
+name: Test Apotheosis Android ARM64 Engine
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - apotheosis-integration
+    paths:
+      - ".github/workflows/android-arm64-engine.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-engine:
+    name: Cross-compile Rust engine for Android ARM64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Amethyst fork
+        uses: actions/checkout@v4
+
+      - name: Checkout Apotheosis source
+        uses: actions/checkout@v4
+        with:
+          repository: StS-Apotheosis/Apotheosis
+          path: apotheosis
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Rust toolchain and Android target
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Apotheosis native engine
+        working-directory: apotheosis
+        env:
+          PYO3_CROSS: "1"
+          PYO3_CROSS_PYTHON_VERSION: "3.11"
+        run: |
+          cargo ndk --platform 26 --target aarch64-linux-android build --release --manifest-path crates/sts-py/Cargo.toml
+
+      - name: Upload Android ARM64 native library
+        uses: actions/upload-artifact@v4
+        with:
+          name: apotheosis-native-android-arm64
+          path: apotheosis/target/aarch64-linux-android/release/lib_native.so
+          if-no-files-found: error
+          retention-days: 14
