@@ -59,6 +59,9 @@ int main(int argc, char **argv) {
                 status = PyStatus_Error("could not decode site-packages path");
             } else {
                 status = PyWideStringList_Append(&config.module_search_paths, wide_site_path);
+                if (!PyStatus_Exception(status)) {
+                    config.module_search_paths_set = 1;
+                }
                 PyMem_RawFree(wide_site_path);
             }
         }
