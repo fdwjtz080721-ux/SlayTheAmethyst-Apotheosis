@@ -227,7 +227,7 @@ internal object ApotheosisIntegrationManager {
             paths.data.absolutePath,
             paths.guestPath(jobFile)
         )
-        if (pathParts.any { part -> part.any { ch -> ch.isWhitespace() } || part.contains('\\\\') }) {
+        if (pathParts.any { part -> part.any { ch -> ch.isWhitespace() } || part.contains('\\') }) {
             throw IOException("Apotheosis runtime paths contain whitespace or backslashes, which CommunicationMod cannot parse")
         }
         val command = ApotheosisLinuxRuntime.agentCommand(context, pythonHome, paths, jobFile)
