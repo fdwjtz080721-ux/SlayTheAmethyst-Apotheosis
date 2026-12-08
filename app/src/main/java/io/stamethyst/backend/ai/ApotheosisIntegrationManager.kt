@@ -158,6 +158,7 @@ internal object ApotheosisIntegrationManager {
             .put("policy_seed", 0)
             .put("model", modelDirectory.absolutePath)
             .put("search", "off")
+            .put("predict", false)
             .put("search_procs", 0)
             .put("search_seed", 0)
             .put("fps", 60)
