@@ -214,7 +214,11 @@ internal object ApotheosisIntegrationManager {
     private fun appendNativeLibraryPath(context: Context) {
         val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
         val current = runCatching { Os.getenv("LD_LIBRARY_PATH") }.getOrNull().orEmpty()
-        val entries = (current.split(File.pathSeparator) + nativeLibraryDir)
+        val numpyLibraries = File(
+            ApotheosisPythonRuntime.prepareForAgent(context),
+            "site-packages/numpy.libs"
+        ).absolutePath
+        val entries = (current.split(File.pathSeparator) + nativeLibraryDir + numpyLibraries)
             .filter { it.isNotBlank() }
             .distinct()
         runCatching {
