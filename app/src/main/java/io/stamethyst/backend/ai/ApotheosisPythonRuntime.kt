@@ -58,7 +58,10 @@ internal object ApotheosisPythonRuntime {
             assert os.path.isfile(os.path.join(sys.prefix, 'models', 'pi3c10', 'agent.npz'))
             assert os.path.isfile(os.path.join(sys.prefix, 'models', 'v_c10', 'agent.npz'))
             assert os.path.isfile(os.path.join(sys.prefix, 'models', 'w_p3c10', 'agent.npz'))
-            print('APOTHEOSIS_CHILD_OK:' + sys.version.split()[0])
+            print('ready', flush=True)
+            message = sys.stdin.readline().strip()
+            assert message == 'PIPE_TEST', 'child stdin pipe did not deliver the test message'
+            print('APOTHEOSIS_CHILD_OK:' + sys.version.split()[0] + ':' + message)
         """.trimIndent()
 
         val builder = ProcessBuilder(executable.absolutePath, "--python-home", pythonHome.absolutePath, "-c", smokeCode)
@@ -71,6 +74,10 @@ internal object ApotheosisPythonRuntime {
             builder.start()
         } catch (error: IOException) {
             throw IOException("Unable to start the packaged CPython child process: ${error.message}", error)
+        }
+        process.outputStream.bufferedWriter().use { writer ->
+            writer.write("PIPE_TEST\\n")
+            writer.flush()
         }
         val completed = process.waitFor(60, TimeUnit.SECONDS)
         if (!completed) {
@@ -93,6 +100,13 @@ internal object ApotheosisPythonRuntime {
     }
 
     internal fun prepareForAgent(context: Context): File = preparePythonHome(context.applicationContext)
+
+    internal fun validateChildProcess(context: Context, pythonHome: File) {
+        val result = processSmokeTest(context.applicationContext, pythonHome)
+        if (!result.startsWith("3.14.")) {
+            throw IOException("Unexpected CPython child runtime version: $result")
+        }
+    }
 
     private fun preparePythonHome(context: Context): File {
         val pythonHome = File(context.filesDir, "apotheosis-python")
