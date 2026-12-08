@@ -138,8 +138,146 @@ def patch_jar(path: Path, *, bridge: bool) -> None:
     print(f"Localized {path}")
 
 
-if len(sys.argv) != 3:
-    raise SystemExit("usage: patch_apotheosis_zh.py SelfStsBridge.jar CommunicationMod.jar")
+PYTHON_REPLACEMENTS = {
+    "advisor.py": [
+        (r'"log_title": "Last rooms"', r'"log_title": "最近房间"'),
+        (r'"deck_title": "Deck"', r'"deck_title": "卡组"'),
+    ],
+    "estimate.py": [
+        (r'GOALS = {"heart": "the Heart", "act3": "through Act 3", "act1": "Act 1"}',
+         r'GOALS = {"heart": "心脏", "act3": "通关第三幕", "act1": "第一幕"}'),
+    ],
+    "hud.py": [
+        (r'MAP_SYMBOLS = {"M": "Monster", "E": "Elite", "R": "Rest", "$": "Shop", "?": "Unknown", "T": "Treasure"}',
+         r'MAP_SYMBOLS = {"M": "怪物", "E": "精英", "R": "休息", "$": "商店", "?": "未知", "T": "宝箱"}'),
+        (r'REWARDS = {"CARD": "Card reward", "EMERALD_KEY": "Emerald key", "SAPPHIRE_KEY": "Sapphire key"}',
+         r'REWARDS = {"CARD": "卡牌奖励", "EMERALD_KEY": "绿宝石钥匙", "SAPPHIRE_KEY": "蓝宝石钥匙"}'),
+        (r'return "Boss"', r'return "首领"'),
+        (r'clean(node.get("symbol") or "Node")', r'clean(node.get("symbol") or "节点")'),
+        (r'return f"{name} (col {x})"', r'return f"{name}（第{x + 1}列）"'),
+        (r'return f"{name} ({\'left\' if x < cx else \'right\' if x > cx else \'ahead\'})"',
+         r'return f"{name}（{\'左侧\' if x < cx else \'右侧\' if x > cx else \'前方\'}）"'),
+        (r'return f"{item.get(\'gold\', \'?\')} gold"', r'return f"{item.get(\'gold\', \'?\')} 金币"'),
+        (r'return "Remove a card"', r'return "移除一张卡牌"'),
+        (r'return f"Shop item {slot}"', r'return f"商店物品 {slot}"'),
+        (r'return "End turn"', r'return "结束回合"'),
+        (r'_name(_at(cs.get("hand"), int(tok[1])), "Card")', r'_name(_at(cs.get("hand"), int(tok[1])), "卡牌")'),
+        (r'_name(_at(gs.get("potions"), int(tok[1])), "Potion")', r'_name(_at(gs.get("potions"), int(tok[1])), "药水")'),
+        (r'return "Discard " +', r'return "丢弃" +'),
+        (r'return "Confirm" if kind in ("HAND_SELECT", "GRID_SELECT", "DECK_SELECT") else "Proceed"',
+         r'return "确认" if kind in ("HAND_SELECT", "GRID_SELECT", "DECK_SELECT") else "继续"'),
+        (r'{"HAND_SELECT": "Cancel", "GRID_SELECT": "Cancel", "DECK_SELECT": "Cancel", "SHOP": "Leave"}.get(kind, "Skip")',
+         r'{"HAND_SELECT": "取消", "GRID_SELECT": "取消", "DECK_SELECT": "取消", "SHOP": "离开"}.get(kind, "跳过")'),
+        (r'return "Flip a card"', r'return "翻开卡牌"'),
+        (r'return ("Take " + _name(card)) if card else "Singing Bowl"',
+         r'return ("选取 " + _name(card)) if card else "歌唱碗"'),
+        (r'return _name(_at(ss.get("relics"), k), "Boss relic")',
+         r'return _name(_at(ss.get("relics"), k), "首领遗物")'),
+        (r'return "Open the shop"', r'return "进入商店"'),
+        (r'or "Campfire").title()', r'or "篝火").title()'),
+        (r'return "Open the chest"', r'return "打开宝箱"'),
+        (r'f"Option {k}"', r'f"选项 {k}"'),
+        (r'or "self-sts"', r'or "Apotheosis AI"'),
+        (r'["Fight win ", "text"]', r'["战斗胜率 ", "text"]'),
+        (r'f" (-{hp} HP if won)"', r'f"（胜利后损失 {hp} 点生命）"'),
+        (r'head = "Act 1 win " if goal == "act1" else "Run win "',
+         r'head = "第一幕胜率 " if goal == "act1" else "通关胜率 "'),
+        (r'["Search ", "text"]', r'["搜索 ", "text"]'),
+        (r'f": {t} per decision"', r'f"：每次决策耗时 {t}"'),
+        (r'f" ({search[\'failures\']} fell back to the network)"',
+         r'f"（{search[\'failures\']} 次回退到神经网络）"'),
+        (r'["HUD off: ", "bad"]', r'["HUD 已关闭：", "bad"]'),
+        (r'["Run over: ", "text"]', r'["本局结束：", "text"]'),
+        (r'["FREE KILL: ", "bad"]', r'["免费击杀：", "bad"]'),
+        (r'["Passed up a free kill: ", "bad"]', r'["错过免费击杀：", "bad"]'),
+        (r'["Took a free kill: ", "good"]', r'["已执行免费击杀：", "good"]'),
+        (r'who = took[3] if len(took) > 3 else "network"',
+         r'who = took[3] if len(took) > 3 else "AI"'),
+        (r'f" (the {who}: {took[1]})"', r'f"（{who}：{took[1]}）"'),
+        (r'f"{mean * 1000:.0f} ms"', r'f"{mean * 1000:.0f} 毫秒"'),
+        (r'f"{mean:.1f} s"', r'f"{mean:.1f} 秒"'),
+    ],
+    "summary.py": [
+        (r'DUNGEONS = {1: "Exordium", 2: "The City", 3: "The Beyond", 4: "The Ending"}',
+         r'DUNGEONS = {1: "序幕", 2: "城市", 3: "彼岸", 4: "终幕"}'),
+        (r'"neow": ("Neow", "cyan")', r'"neow": ("涅奥", "cyan")'),
+        (r'"event": ("Event", "cyan")', r'"event": ("事件", "cyan")'),
+        (r'"rewards": ("Rewards", "")', r'"rewards": ("奖励", "")'),
+        (r'"chest": ("Chest", "yellow")', r'"chest": ("宝箱", "yellow")'),
+        (r'"campfire": ("Campfire", "green")', r'"campfire": ("篝火", "green")'),
+        (r'"shop": ("Shop", "yellow")', r'"shop": ("商店", "yellow")'),
+        (r'"boss_relic": ("Boss relic", "bold magenta")', r'"boss_relic": ("首领遗物", "bold magenta")'),
+        (r'"map": ("Map", "dim")', r'"map": ("地图", "dim")'),
+        (r'"true_victory": ("Victory", "bold green")', r'"true_victory": ("胜利", "bold green")'),
+        (r'_FIGHTS = {"MonsterRoomBoss": ("Boss", "bold red"), "MonsterRoomElite": ("Elite", "bold yellow")}',
+         r'_FIGHTS = {"MonsterRoomBoss": ("首领", "bold red"), "MonsterRoomElite": ("精英", "bold yellow")}'),
+        (r'_listed("Upgraded:",', r'_listed("升级：",'),
+        (r'_listed("Added:",', r'_listed("获得：",'),
+        (r'_listed("Removed:",', r'_listed("移除：",'),
+        (r'_listed("Relic:",', r'_listed("遗物：",'),
+        (r'_listed("Lost relic:",', r'_listed("失去遗物：",'),
+        (r'_listed("Potion:",', r'_listed("药水：",'),
+        (r'_listed("Key:",', r'_listed("钥匙：",'),
+        (r'_listed("Potions used:",', r'_listed("使用药水：",'),
+        (r'_listed("Discarded:",', r'_listed("丢弃：",'),
+        (r'_listed("Offered:",', r'_listed("可选奖励：",'),
+        (r'("Singing Bowl: Max HP +2", "pick")', r'("歌唱碗：最大生命 +2", "pick")'),
+        (r'("Key: ", "")', r'("钥匙：", "")'),
+        (r'("Potion:", got["POTION"])', r'("药水：", got["POTION"])'),
+        (r'("Relic:", got["RELIC"])', r'("遗物：", got["RELIC"])'),
+        (r'if room[0] == "Boss":', r'if room[0] == "首领":'),
+        (r'room = ("Boss 2", room[1])', r'room = ("第二位首领", room[1])'),
+        (r'room[0] in ("Boss", "Elite")', r'room[0] in ("首领", "精英")'),
+        (r'turns = f" ({p.turns} turn{\'s\' * (p.turns != 1)})"',
+         r'turns = f"（{p.turns} 回合）"'),
+        (r'_listed("Potions consumed:",', r'_listed("消耗药水：",'),
+        (r'("DIED", "bold red")', r'("阵亡", "bold red")'),
+        (r'("The keys open the door", "bold cyan")', r'("钥匙打开了大门", "bold cyan")'),
+        (r'room = ("Spire Heart", "bold cyan")', r'room = ("尖塔之心", "bold cyan")'),
+        (r'("The Heart: the run is won", "bold green")', r'("击败心脏：通关成功", "bold green")'),
+        (r'f"The door stays shut (keys: {\', \'.join(k.title() for k in held) or \'none\'})"',
+         r'f"大门仍然关闭（钥匙：{\', \'.join(k.title() for k in held) or \'无\'}）"'),
+        (r'("Heart killed: the run is won", "bold green")', r'("击败心脏：通关成功", "bold green")'),
+        (r'("Skipped", "dim")', r'("已跳过", "dim")'),
+        (r'("Opened", "")', r'("已打开", "")'),
+        (r'choices = [f"{flips} cards flipped"]', r'choices = [f"翻开 {flips} 张卡牌"]'),
+        (r'f"Spent {-d.gold} gold"', r'f"花费 {-d.gold} 金币"'),
+        (r'_listed("Bought:",', r'_listed("购买：",'),
+        (r'("Bought nothing", "dim")', r'("未购买物品", "dim")'),
+        (r'("Chest not opened", "dim")', r'("宝箱未开启", "dim")'),
+        (r'f"Entered Act {p.end[\'act\']} (heal)"', r'f"进入第 {p.end[\'act\']} 幕（恢复生命）"'),
+        (r'heads = ["Floor", "Room", "HP"] + (["Win"] if wins else []) + ["Gold"] + ([extra] if extra else []) + ["What happened"]',
+         r'heads = ["层数", "房间", "生命"] + (["胜率"] if wins else []) + ["金币"] + ([extra] if extra else []) + ["事件记录"]'),
+    ],
+    "recent.py": [
+        (r'startswith("Offered:")', r'startswith("可选奖励：")'),
+        (r'len("Offered:")', r'len("可选奖励：")'),
+        (r'[["Skipped: ", "dim"]]', r'[["已跳过：", "dim"]]'),
+        (r'text.partition("Upgraded: ")', r'text.partition("升级：")'),
+        (r'if room == "Boss":', r'if room == "首领":'),
+        (r'room = "Boss 2" if bosses[act] > 1 else room', r'room = "第二位首领" if bosses[act] > 1 else room'),
+    ],
+}
+
+
+def patch_python_package(package: Path) -> None:
+    for filename, replacements in PYTHON_REPLACEMENTS.items():
+        source = package / filename
+        if not source.is_file():
+            raise SystemExit(f"Python localization target is missing: {source}")
+        text = source.read_text(encoding="utf-8")
+        for old_text, new_text in replacements:
+            if old_text not in text:
+                raise SystemExit(f"Python localization anchor not found in {source}: {old_text}")
+            text = text.replace(old_text, new_text)
+        compile(text, str(source), "exec")
+        source.write_text(text, encoding="utf-8")
+        print(f"Localized {source}")
+
+
+if len(sys.argv) != 4:
+    raise SystemExit("usage: patch_apotheosis_zh.py SelfStsBridge.jar CommunicationMod.jar sts_bridge_package")
 
 patch_jar(Path(sys.argv[1]), bridge=True)
 patch_jar(Path(sys.argv[2]), bridge=False)
+patch_python_package(Path(sys.argv[3]))
