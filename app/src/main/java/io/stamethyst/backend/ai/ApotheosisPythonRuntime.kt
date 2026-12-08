@@ -188,7 +188,11 @@ internal object ApotheosisPythonRuntime {
             if (!parent.exists() && !parent.mkdirs()) {
                 throw IOException("Unable to create Python extension directory: $parent")
             }
-            runCatching { Os.unlink(link.absolutePath) }
+            // File.delete() removes the link itself (including a dangling symlink).
+            // android.system.Os does not expose unlink() on all supported SDK stubs.
+            if (!link.delete() && link.exists()) {
+                throw IOException("Unable to remove stale Python extension link: $link")
+            }
             try {
                 Os.symlink(nativeFile.absolutePath, link.absolutePath)
             } catch (error: Exception) {
