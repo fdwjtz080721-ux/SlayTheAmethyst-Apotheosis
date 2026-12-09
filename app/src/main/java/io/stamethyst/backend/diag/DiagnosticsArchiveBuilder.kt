@@ -279,6 +279,7 @@ internal object DiagnosticsArchiveBuilder {
             // latest.log is read once for both the crash marker and the trailing line.
             val latestLogTail = LatestLogCrashDetector.analyzeTail(RuntimePaths.latestLog(context))
             val processExitTrace = ProcessExitInfoCapture.readLatestInterestingProcessExitTrace(context)
+            val packageNativeCrashTrace = ProcessExitInfoCapture.readLatestPackageNativeCrashTrace(context)
             writeTextEntry(
                 zipOutput,
                 "sts/logs/latest_log_summary.txt",
@@ -291,6 +292,13 @@ internal object DiagnosticsArchiveBuilder {
                 writeTextEntry(
                     zipOutput,
                     "sts/logs/process_exit_trace.txt",
+                    traceText
+                )
+            }
+            packageNativeCrashTrace?.let { traceText ->
+                writeTextEntry(
+                    zipOutput,
+                    "sts/logs/package_native_crash_trace.txt",
                     traceText
                 )
             }
