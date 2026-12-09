@@ -208,7 +208,7 @@ PYTHON_REPLACEMENTS = {
     ],
     "summary.py": [
         (r'DUNGEONS = {1: "Exordium", 2: "The City", 3: "The Beyond", 4: "The Ending"}',
-         r'DUNGEONS = {1: "序幕", 2: "城市", 3: "彼岸", 4: "终幕"}'),
+         r'DUNGEONS = {1: "序幕", 2: "都市", 3: "彼岸", 4: "终幕"}'),
         (r'"neow": ("Neow", "cyan")', r'"neow": ("涅奥", "cyan")'),
         (r'"event": ("Event", "cyan")', r'"event": ("事件", "cyan")'),
         (r'"rewards": ("Rewards", "")', r'"rewards": ("奖励", "")'),
