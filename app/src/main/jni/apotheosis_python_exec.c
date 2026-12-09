@@ -12,6 +12,8 @@
  *   libapotheosis_python_exec.so --python-home DIR -m sts_bridge.agent JOB
  */
 int main(int argc, char **argv) {
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:main-entered argc=%d\\n", argc);
+    fflush(stderr);
     if (argc < 4 || strcmp(argv[1], "--python-home") != 0) {
         fprintf(stderr, "usage: %s --python-home DIR PYTHON_ARGS...\n", argv[0]);
         return 2;
@@ -31,6 +33,8 @@ int main(int argc, char **argv) {
 
     PyConfig config;
     PyConfig_InitPythonConfig(&config);
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:config-created\\n");
+    fflush(stderr);
     config.use_environment = 0;
     config.user_site_directory = 0;
     config.install_signal_handlers = 0;
@@ -84,6 +88,8 @@ int main(int argc, char **argv) {
     }
 
     if (!PyStatus_Exception(status)) {
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-start\\n");
+        fflush(stderr);
         status = Py_InitializeFromConfig(&config);
     }
 
