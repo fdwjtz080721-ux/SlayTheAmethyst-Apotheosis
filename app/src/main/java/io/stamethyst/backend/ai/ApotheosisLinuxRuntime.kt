@@ -394,7 +394,7 @@ internal object ApotheosisLinuxRuntime {
     ): String {
         // PRoot's login environment is not guaranteed to preserve host-side
         // variables. Define the guest mount explicitly for every guest script.
-        val guestScript = "export GUEST_ROOT='$GUEST_ROOT'\\n" + script
+        val guestScript = "export GUEST_ROOT='$GUEST_ROOT'\n" + script
         return runPrCli(
             context,
             paths,
