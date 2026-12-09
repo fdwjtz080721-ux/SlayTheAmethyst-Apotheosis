@@ -544,7 +544,16 @@ internal object ApotheosisLinuxRuntime {
                             }
                         }
                         runCatching { log.append(line).append('\n'); log.flush() }
-                        when (line.trim()) {
+                        val trimmedLine = line.trim()
+                        if (trimmedLine.startsWith("APOTHEOSIS_GREEDY_PARITY_PROGRESS:")) {
+                            val completed = trimmedLine.substringAfter(":").substringBefore("/")
+                            val total = trimmedLine.substringAfter("/").toIntOrNull()
+                            val current = completed.toIntOrNull()
+                            if (current != null && total != null && total > 0) {
+                                reportProgress(progressCallback, 99, "正在校验模型一致性（$current/$total）…")
+                            }
+                        }
+                        when (trimmedLine) {
                             "APOTHEOSIS_STAGE:apt-update" -> reportProgress(progressCallback, 97, "正在更新 Debian 软件源…")
                             "APOTHEOSIS_STAGE:apt-install" -> reportProgress(progressCallback, 97, "正在安装 Python 系统组件…")
                             "APOTHEOSIS_STAGE:venv" -> reportProgress(progressCallback, 97, "正在创建 Python 环境…")
