@@ -14,6 +14,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeoutException
 import org.json.JSONObject
 
 /**
@@ -30,6 +32,7 @@ internal object ApotheosisLinuxRuntime {
     private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
+    private const val PROCESS_START_TIMEOUT_MS = 60L * 1000L
     private const val MAX_CAPTURED_OUTPUT_CHARS = 64_000
     private const val MAX_SETUP_LOG_BYTES = 10L * 1024L * 1024L
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -63,17 +66,28 @@ internal object ApotheosisLinuxRuntime {
     ): Paths {
         val appContext = context.applicationContext
         val paths = paths(appContext)
+        logSetupEvent(paths, "prepare_enter")
+        logSetupEvent(paths, "native_binaries_check_start")
         ensureNativeBinaries(appContext)
+        logSetupEvent(paths, "native_binaries_check_complete")
+        logSetupEvent(paths, "directories_prepare_start")
         ensureDirectories(paths)
+        logSetupEvent(paths, "directories_prepare_complete")
         val rootfsReady = File(paths.rootfs, "etc/os-release").isFile && File(paths.rootfs, "bin/sh").exists()
         val setupNeeded = !rootfsReady || !paths.readyMarker.isFile || paths.readyMarker.readText() != READY_VERSION
         if (setupNeeded) ensureFreeSpace(appContext)
+        logSetupEvent(paths, "python_sources_stage_start")
         stagePythonSources(pythonHome, paths)
+        logSetupEvent(paths, "python_sources_stage_complete")
+        logSetupEvent(paths, "engine_wheel_stage_start")
         stageEngineWheel(appContext, paths)
+        logSetupEvent(paths, "engine_wheel_stage_complete")
 
         if (!paths.rootfs.isDirectory) {
+            logSetupEvent(paths, "proot_distro_install_start")
             reportProgress(progressCallback, 96, "Installing Debian ARM64 Linux runtime")
-            runPrCli(appContext, paths, listOf("install", DISTRO), COMMAND_TIMEOUT_MS)
+            runPrCli(appContext, paths, listOf("install", DISTRO), COMMAND_TIMEOUT_MS, progressCallback)
+            logSetupEvent(paths, "proot_distro_install_complete")
         }
         if (!paths.rootfs.isDirectory) {
             throw IOException("PRoot installed no Debian rootfs at ${paths.rootfs}")
@@ -85,6 +99,7 @@ internal object ApotheosisLinuxRuntime {
         }
 
         if (setupNeeded) {
+            logSetupEvent(paths, "linux_python_setup_start")
             progressCallback?.onProgress(97, "Installing Python and NumPy runtime")
             runGuest(
                 appContext,
@@ -114,9 +129,12 @@ internal object ApotheosisLinuxRuntime {
                 COMMAND_TIMEOUT_MS,
                 progressCallback
             )
+            logSetupEvent(paths, "greedy_validation_start")
             progressCallback?.onProgress(99, "Checking Greedy AI runtime")
             validateGreedyRuntime(appContext, paths, progressCallback)
+            logSetupEvent(paths, "greedy_validation_complete")
             paths.readyMarker.writeText(READY_VERSION)
+            logSetupEvent(paths, "runtime_ready_marker_written")
         }
 
         return paths
@@ -156,6 +174,17 @@ internal object ApotheosisLinuxRuntime {
         }
         command += listOf("--job", guestJob)
         return command.joinToString(" ")
+    }
+
+    private fun logSetupEvent(paths: Paths, event: String) {
+        val logFile = File(paths.root, "setup.log")
+        val parent = logFile.parentFile
+        if (parent != null && !parent.exists()) parent.mkdirs()
+        FileOutputStream(logFile, true).bufferedWriter().use { writer ->
+            writer.append(System.currentTimeMillis().toString())
+                .append(" ").append(event).append('\\n')
+            writer.flush()
+        }
     }
 
     private fun reportProgress(
@@ -521,17 +550,31 @@ internal object ApotheosisLinuxRuntime {
             .filter { it.isNotBlank() }.distinct().joinToString(File.pathSeparator)
 
         val logFile = File(paths.root, "setup.log")
+        logSetupEvent(paths, "pr_process_start_requested:" + args.take(4).joinToString(" "))
+        reportProgress(progressCallback, 97, "正在启动 Apotheosis Linux 环境…")
         if (logFile.isFile && logFile.length() > MAX_SETUP_LOG_BYTES) {
             val previous = File(paths.root, "setup.previous.log")
             runCatching { previous.delete() }
             runCatching { logFile.renameTo(previous) }
         }
         val output = StringBuilder()
-        val process = try {
-            builder.start()
-        } catch (error: IOException) {
-            throw IOException("Unable to start PRoot command: ${error.message}", error)
+        val startTask = FutureTask<Process> { builder.start() }
+        Thread(startTask, "Apotheosis-PRoot-process-start").apply {
+            isDaemon = true
+            start()
         }
+        val process = try {
+            startTask.get(PROCESS_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (error: TimeoutException) {
+            startTask.cancel(true)
+            logSetupEvent(paths, "pr_process_start_timeout_after_60s")
+            throw IOException("PRoot process creation timed out after 60 seconds; see ${logFile.absolutePath}", error)
+        } catch (error: Exception) {
+            logSetupEvent(paths, "pr_process_start_failed:" + (error.cause?.message ?: error.message.orEmpty()))
+            throw IOException("Unable to start PRoot command: ${error.cause?.message ?: error.message}", error)
+        }
+        logSetupEvent(paths, "pr_process_started")
+        logSetupEvent(paths, "pr_output_reader_starting")
         val reader = Thread {
             process.inputStream.bufferedReader().use { input ->
                 FileOutputStream(logFile, true).bufferedWriter().use { log ->
@@ -572,6 +615,7 @@ internal object ApotheosisLinuxRuntime {
             isDaemon = true
             start()
         }
+        logSetupEvent(paths, "pr_output_reader_started")
 
         val completed = try {
             process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
@@ -581,6 +625,7 @@ internal object ApotheosisLinuxRuntime {
             throw IOException("PRoot setup was interrupted", error)
         }
         if (!completed) {
+            logSetupEvent(paths, "pr_process_command_timeout")
             process.destroyForcibly()
             process.waitFor()
             reader.join(5_000)
@@ -589,6 +634,7 @@ internal object ApotheosisLinuxRuntime {
         reader.join(10_000)
         val text = synchronized(output) { output.toString() }
         val exitCode = process.exitValue()
+        logSetupEvent(paths, "pr_process_exited:$exitCode")
         MemoryDiagnosticsLogger.logEvent(
             context,
             "apotheosis_proot_command",
@@ -613,6 +659,7 @@ internal object ApotheosisLinuxRuntime {
         paths: Paths,
         progressCallback: StartupProgressCallback? = null
     ) {
+        logSetupEvent(paths, "greedy_validation_enter")
         reportProgress(progressCallback, 99, "正在校验 Greedy AI 模型…")
         val output = runGuest(
             context,
