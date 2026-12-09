@@ -23,6 +23,7 @@ on:
       - "tools/patch_apotheosis_zh.py"
       - "tools/patch_apotheosis_search.py"
       - "tools/patch_apotheosis_proot.py"
+      - "tools/patch_apotheosis_greedy_progress.py"
       - "tools/validate_apotheosis_android_apk.py"
       - "app/src/main/java/io/stamethyst/backend/ai/ApotheosisLinuxRuntime.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/LaunchPreparationService.kt"
@@ -148,6 +149,7 @@ jobs:
             "$ASSET_ROOT/mods/CommunicationMod.jar" \
             "$SITE_PACKAGES/sts_bridge"
           python3 tools/patch_apotheosis_proot.py "$SITE_PACKAGES/sts_bridge"
+          python3 tools/patch_apotheosis_greedy_progress.py "$SITE_PACKAGES/sts_bridge"
           python3 -m py_compile "$SITE_PACKAGES/sts_bridge/proot_wrapper.py"
           unzip -t "$ASSET_ROOT/mods/SelfStsBridge.jar" >/dev/null
           unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
