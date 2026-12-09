@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -40,6 +41,7 @@ struct Engine {
     bool committed=false,active=true;
     std::atomic<bool> muted{true},failed{false};
     std::atomic<int> error{0},voiceCount{0},dropped{0};
+    std::atomic<uint32_t> callbacksInFlight{0};
     std::atomic<uint64_t> accepted{0},renderedFrames{0};
     std::atomic<uint32_t> generation{1},write{0},read{0};
     std::atomic<uint32_t> gameGeneration{1},musicGeneration{1};
@@ -86,14 +88,25 @@ struct Engine {
         }
         AAudioStream_close(stream);
         stream=nullptr;
+
+        // close() prevents new callbacks. Drain callbacks that were already
+        // dispatched before allowing this callback userData to be destroyed.
+        while(callbacksInFlight.load(std::memory_order_acquire)!=0)
+            std::this_thread::yield();
     }
     static void onError(AAudioStream*,void* data,aaudio_result_t code){
         auto* e=static_cast<Engine*>(data);
+        e->callbacksInFlight.fetch_add(1,std::memory_order_acq_rel);
         e->error.store(code);e->failed.store(true);
+        e->callbacksInFlight.fetch_sub(1,std::memory_order_release);
         // Closing here can deadlock: the control thread owns destruction.
     }
     static aaudio_data_callback_result_t callback(AAudioStream*,void* data,void* output,int32_t frames){
-        return static_cast<Engine*>(data)->render(static_cast<float*>(output),frames);
+        auto* e=static_cast<Engine*>(data);
+        e->callbacksInFlight.fetch_add(1,std::memory_order_acq_rel);
+        const auto result=e->render(static_cast<float*>(output),frames);
+        e->callbacksInFlight.fetch_sub(1,std::memory_order_release);
+        return result;
     }
     bool open(){
         // Try exclusive first; keep the shared path for devices that reject it.
