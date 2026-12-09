@@ -477,12 +477,53 @@ internal object ApotheosisLinuxRuntime {
     }
 
     fun validateGreedyRuntime(context: Context, paths: Paths) {
-        val output = runGuest(context, paths,
+        val output = runGuest(
+            context,
+            paths,
             """
             set -euo pipefail
             export PYTHONPATH=$GUEST_ROOT/python
-            $GUEST_ROOT/venv/bin/python -c 'import numpy, sts_env; from sts_bridge.net import Net; from pathlib import Path; p=Path("$GUEST_ROOT/models/pi3c10"); Net.load(p); assert sts_env.vocab_names(); print("APOTHEOSIS_GREEDY_RUNTIME_OK", flush=True)'
-            """.trimIndent(), COMMAND_TIMEOUT_MS)
-        if (!output.contains("APOTHEOSIS_GREEDY_RUNTIME_OK")) throw IOException("Greedy runtime validation returned no success marker")
+            echo APOTHEOSIS_STAGE:greedy-parity
+            $GUEST_ROOT/venv/bin/python -m sts_bridge.net $GUEST_ROOT/models/pi3c10
+            echo APOTHEOSIS_GREEDY_PARITY_OK
+            echo APOTHEOSIS_STAGE:greedy-decision
+            $GUEST_ROOT/venv/bin/python - <<'PY'
+            import json
+            from pathlib import Path
+
+            import numpy as np
+            import sts_env
+            from sts_bridge.net import Net, model_files
+            from sts_bridge.shadow import Shadow
+
+            model = Path("$GUEST_ROOT/models/pi3c10")
+            assert sts_env.vocab_names(), "sts_env native vocabularies are empty"
+            net = Net.load(model)
+            meta = json.loads(model_files(model)[0].read_text(encoding="utf-8"))
+            shadow = Shadow(
+                1, 20, env_base=meta["env_config"], stop="none",
+                final_act=True, free_kill=False,
+            )
+            mask = np.asarray(shadow.mask(), dtype=bool)
+            assert mask.any(), "initial game state has no legal actions"
+            action = int(net.greedy(shadow.observation(), mask))
+            assert 0 <= action < mask.size and mask[action], (
+                f"Greedy selected illegal action {action}"
+            )
+            print(
+                "APOTHEOSIS_GREEDY_DECISION_OK:"
+                f"action={action}:legal={int(mask.sum())}",
+                flush=True,
+            )
+            PY
+            """.trimIndent(),
+            COMMAND_TIMEOUT_MS
+        )
+        if (!output.contains("APOTHEOSIS_GREEDY_PARITY_OK")) {
+            throw IOException("Official Apotheosis NumPy parity check did not complete; see \${File(paths.root, "setup.log")}")
+        }
+        if (!output.contains("APOTHEOSIS_GREEDY_DECISION_OK:")) {
+            throw IOException("Greedy decision smoke test returned no success marker; see \${File(paths.root, "setup.log")}")
+        }
     }
 }
