@@ -50,6 +50,7 @@ def main() -> None:
             "lib/arm64-v8a/libapotheosis_python_exec.so",
             "assets/third-party-licenses/PRoot-LICENSE.txt",
             LINUX_PREFIX + "recipe_full.json",
+            LINUX_PREFIX + "crates/sts-generated/src/cards.rs",
             LINUX_PREFIX + WHEEL_NAME,
             ASSET_PREFIX + "site-packages/sts_bridge/proot_wrapper.py",
             ASSET_PREFIX + "site-packages/sts_bridge/search_torch.py",
@@ -73,6 +74,9 @@ def main() -> None:
             check_elf(apk, name)
 
         recipe = json.loads(read_entry(apk, LINUX_PREFIX + "recipe_full.json"))
+        generated_cards = read_entry(apk, LINUX_PREFIX + "crates/sts-generated/src/cards.rs")
+        require(b"pub const" in generated_cards and b"CardDef" in generated_cards,
+                "upstream generated card definitions are missing or incomplete")
         require(recipe.get("kinds") == "all,-MATCH_GAME", "full-search recipe decision kinds changed")
         require(recipe.get("combat_k") == 12, "full-search recipe combat_k changed")
         require(recipe.get("macro_k") == 32, "full-search recipe macro_k changed")
