@@ -41,11 +41,14 @@ internal object ApotheosisIntegrationManager {
         if (!ApotheosisLinuxRuntime.isReady(appContext)) return false
         if (!ModManager.listEnabledOptionalModIds(appContext).containsAll(requiredLaunchModIds)) return false
         val config = File(
-            RuntimePaths.stsHome(appContext),
+            RuntimePaths.apotheosisHome(appContext),
             ".config/ModTheSpire/CommunicationMod/config.properties"
         )
         val contents = runCatching { config.takeIf { it.isFile }?.readText() }.getOrNull() ?: return false
-        return contents.contains("runAtGameStart=true") && contents.contains("sts_bridge.proot_wrapper")
+        val gameMarker = File(RuntimePaths.apotheosisGameDir(appContext), ".sts-bridge-game")
+        return gameMarker.isFile &&
+            contents.contains("runAtGameStart=true") &&
+            contents.contains("sts_bridge.proot_wrapper")
     }
 
     fun prepare(context: Context): Boolean {
@@ -58,6 +61,16 @@ internal object ApotheosisIntegrationManager {
         val pythonHome = ApotheosisPythonRuntime.prepareForAgent(appContext)
         appendNativeLibraryPath(appContext, pythonHome)
         val linuxPaths = ApotheosisLinuxRuntime.prepareForAgent(appContext, pythonHome)
+        ApotheosisLinuxRuntime.validateGameJar(
+            appContext,
+            linuxPaths,
+            RuntimePaths.importedStsJar(appContext)
+        )
+        val isolatedGameDir = RuntimePaths.apotheosisGameDir(appContext)
+        ApotheosisLinuxRuntime.prepareIsolatedGameDirectory(appContext, linuxPaths, isolatedGameDir)
+        ensureSharedGameDirectory(isolatedGameDir, "mods", File(RuntimePaths.gameDir(appContext), "mods"))
+        ensureSharedGameDirectory(isolatedGameDir, "texPacks", File(RuntimePaths.gameDir(appContext), "texPacks"))
+        RuntimePaths.apotheosisHome(appContext).mkdirs()
         val communicationMod = ensureBundledMod(
             appContext,
             COMMUNICATION_MOD_ASSET,
@@ -150,6 +163,25 @@ internal object ApotheosisIntegrationManager {
         return found.single().jarFile
     }
 
+    private fun ensureSharedGameDirectory(gameDirectory: File, name: String, source: File) {
+        if (!source.isDirectory) return
+        val target = File(gameDirectory, name)
+        if (target.exists()) {
+            if (runCatching { target.canonicalFile == source.canonicalFile }.getOrDefault(false)) return
+            if (target.isDirectory) return
+            if (!target.delete()) throw IOException("Unable to replace isolated game path: $target")
+        }
+        try {
+            Os.symlink(source.absolutePath, target.absolutePath)
+        } catch (error: Exception) {
+            // Some Android external-files providers disallow symlinks. A private copy is safe
+            // and keeps ModTheSpire's expected relative mods/texPacks layout intact.
+            if (!source.copyRecursively(target, overwrite = true)) {
+                throw IOException("Unable to expose $name to the isolated Apotheosis game directory", error)
+            }
+        }
+    }
+
     private fun createAgentJob(context: Context, paths: ApotheosisLinuxRuntime.Paths): File {
         val runRoot = File(paths.data, "runs/apotheosis")
         if (!runRoot.exists() && !runRoot.mkdirs()) {
@@ -229,7 +261,7 @@ internal object ApotheosisIntegrationManager {
         val command = ApotheosisLinuxRuntime.agentCommand(context, pythonHome, paths, jobFile)
 
         val config = File(
-            RuntimePaths.stsHome(context),
+            RuntimePaths.apotheosisHome(context),
             ".config/ModTheSpire/CommunicationMod/config.properties"
         )
         val contents = buildString {
