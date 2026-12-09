@@ -28,8 +28,8 @@ import org.json.JSONObject
 internal object ApotheosisLinuxRuntime {
     private const val DISTRO = "debian"
     private const val GUEST_ROOT = "/opt/apotheosis"
-    private const val READY_VERSION = "debian-stable-py313-numpy-2.2.6-engine-1.3.0-greedy-v3-cpu-fix"
-    private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
+    private const val READY_VERSION = "debian-stable-py313-numpy-2.2.6-engine-1.4.0-greedy-v3-cpu-fix"
+    private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.4.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
     private const val PROCESS_START_TIMEOUT_MS = 60L * 1000L
@@ -440,7 +440,7 @@ internal object ApotheosisLinuxRuntime {
 
     private fun downloadWeight(weight: Weight, target: File) {
         val url = URL(
-            "https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/${weight.name}"
+            "https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.4.0/${weight.name}"
         )
         val temporary = File(target.parentFile, target.name + ".download")
         val connection = (url.openConnection() as HttpURLConnection).apply {
