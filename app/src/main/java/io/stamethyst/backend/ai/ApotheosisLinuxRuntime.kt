@@ -3,6 +3,8 @@ package io.stamethyst.backend.ai
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.StatFs
+import android.os.Handler
+import android.os.Looper
 import io.stamethyst.backend.diag.MemoryDiagnosticsLogger
 import io.stamethyst.backend.launch.StartupProgressCallback
 import java.io.File
@@ -28,6 +30,9 @@ internal object ApotheosisLinuxRuntime {
     private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
+    private const val MAX_CAPTURED_OUTPUT_CHARS = 64_000
+    private const val MAX_SETUP_LOG_BYTES = 10L * 1024L * 1024L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private data class Weight(
         val name: String,
@@ -75,7 +80,7 @@ internal object ApotheosisLinuxRuntime {
         ensureWeights(paths, progressCallback)
 
         if (!paths.rootfs.isDirectory) {
-            progressCallback?.onProgress(96, "Installing Debian ARM64 Linux runtime")
+            reportProgress(progressCallback, 96, "Installing Debian ARM64 Linux runtime")
             runPrCli(appContext, paths, listOf("install", DISTRO), COMMAND_TIMEOUT_MS)
         }
         if (!paths.rootfs.isDirectory) {
@@ -162,6 +167,19 @@ internal object ApotheosisLinuxRuntime {
         }
         command += listOf("--job", guestJob)
         return command.joinToString(" ")
+    }
+
+    private fun reportProgress(
+        callback: StartupProgressCallback?,
+        percent: Int,
+        message: String
+    ) {
+        if (callback == null) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            callback.onProgress(percent, message)
+        } else {
+            mainHandler.post { callback.onProgress(percent, message) }
+        }
     }
 
     private fun dnsServers(context: Context): String {
@@ -412,6 +430,11 @@ internal object ApotheosisLinuxRuntime {
             .filter { it.isNotBlank() }.distinct().joinToString(File.pathSeparator)
 
         val logFile = File(paths.root, "setup.log")
+        if (logFile.isFile && logFile.length() > MAX_SETUP_LOG_BYTES) {
+            val previous = File(paths.root, "setup.previous.log")
+            runCatching { previous.delete() }
+            runCatching { logFile.renameTo(previous) }
+        }
         val output = StringBuilder()
         val process = try {
             builder.start()
@@ -419,19 +442,27 @@ internal object ApotheosisLinuxRuntime {
             throw IOException("Unable to start PRoot command: ${error.message}", error)
         }
         val reader = Thread {
-            process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { line ->
-                    synchronized(output) { output.append(line).append('\n') }
-                    runCatching { logFile.appendText(line + "\n") }
-                    when (line.trim()) {
-                        "APOTHEOSIS_STAGE:apt-update" -> progressCallback?.onProgress(97, "正在更新 Debian 软件源…")
-                        "APOTHEOSIS_STAGE:apt-install" -> progressCallback?.onProgress(97, "正在安装 Python 系统组件…")
-                        "APOTHEOSIS_STAGE:venv" -> progressCallback?.onProgress(97, "正在创建 Python 环境…")
-                        "APOTHEOSIS_STAGE:pip-upgrade" -> progressCallback?.onProgress(98, "正在准备 Python 包管理器…")
-                        "APOTHEOSIS_STAGE:numpy" -> progressCallback?.onProgress(98, "正在安装 NumPy…")
-                        "APOTHEOSIS_STAGE:torch" -> progressCallback?.onProgress(98, "正在下载并安装 PyTorch CPU（完整搜索必需）…")
-                        "APOTHEOSIS_STAGE:engine" -> progressCallback?.onProgress(98, "正在安装 Apotheosis 搜索引擎…")
-                        "APOTHEOSIS_STAGE:cleanup" -> progressCallback?.onProgress(99, "正在整理运行环境…")
+            process.inputStream.bufferedReader().use { input ->
+                FileOutputStream(logFile, true).bufferedWriter().use { log ->
+                    while (true) {
+                        val line = input.readLine() ?: break
+                        synchronized(output) {
+                            output.append(line).append('\\n')
+                            if (output.length > MAX_CAPTURED_OUTPUT_CHARS) {
+                                output.delete(0, output.length - MAX_CAPTURED_OUTPUT_CHARS)
+                            }
+                        }
+                        runCatching { log.append(line).append('\\n'); log.flush() }
+                        when (line.trim()) {
+                            "APOTHEOSIS_STAGE:apt-update" -> reportProgress(progressCallback, 97, "正在更新 Debian 软件源…")
+                            "APOTHEOSIS_STAGE:apt-install" -> reportProgress(progressCallback, 97, "正在安装 Python 系统组件…")
+                            "APOTHEOSIS_STAGE:venv" -> reportProgress(progressCallback, 97, "正在创建 Python 环境…")
+                            "APOTHEOSIS_STAGE:pip-upgrade" -> reportProgress(progressCallback, 98, "正在准备 Python 包管理器…")
+                            "APOTHEOSIS_STAGE:numpy" -> reportProgress(progressCallback, 98, "正在安装 NumPy…")
+                            "APOTHEOSIS_STAGE:torch" -> reportProgress(progressCallback, 98, "正在下载并安装 PyTorch CPU（完整搜索必需）…")
+                            "APOTHEOSIS_STAGE:engine" -> reportProgress(progressCallback, 98, "正在安装 Apotheosis 搜索引擎…")
+                            "APOTHEOSIS_STAGE:cleanup" -> reportProgress(progressCallback, 99, "正在整理运行环境…")
+                        }
                     }
                 }
             }
