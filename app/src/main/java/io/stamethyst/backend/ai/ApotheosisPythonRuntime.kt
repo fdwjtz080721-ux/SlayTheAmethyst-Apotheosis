@@ -130,7 +130,10 @@ internal object ApotheosisPythonRuntime {
         val pythonHome = File(context.filesDir, "apotheosis-python")
         val stdlibMarker = File(pythonHome, "lib/python3.14/os.py")
         val readyMarker = File(pythonHome, ".runtime-ready")
-        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v3-proot-wrapper"
+        // v4 forces existing installs to re-extract the complete APK asset tree.
+        // Earlier v3 installs could retain a ready marker while lacking the newly
+        // packaged pi3c10 policy and parity fixture.
+        val runtimeLayoutVersion = "cpython-3.14-apotheosis-ai-v4-greedy-assets"
         val nativeLibraries = readNativeLibraryMap(context)
         if (!stdlibMarker.isFile || !readyMarker.isFile || readyMarker.readText() != runtimeLayoutVersion) {
             if (pythonHome.exists() && !pythonHome.deleteRecursively()) {
@@ -141,6 +144,25 @@ internal object ApotheosisPythonRuntime {
                 throw IOException("CPython standard library is missing: $stdlibMarker")
             }
             File(pythonHome, "cwd").mkdirs()
+        }
+        // Validate the complete Greedy payload after extraction, even when the
+        // runtime marker was already present. Fail with the exact missing path.
+        val requiredGreedyAssets = listOf(
+            "site-packages/sts_bridge/agent.py",
+            "site-packages/sts_bridge/net.py",
+            "site-packages/sts_env/__init__.py",
+            "models/pi3c10/agent.json",
+            "models/pi3c10/agent.npz",
+            "models/pi3c10/parity.npz",
+            "profile/profile.json",
+            "profile/profile.sha256",
+            "profile/jar.sha256"
+        )
+        for (relative in requiredGreedyAssets) {
+            val required = File(pythonHome, relative)
+            if (!required.isFile || required.length() == 0L) {
+                throw IOException("Packaged Apotheosis Greedy asset is missing or empty: $required")
+            }
         }
         // Extension modules must resolve to signed APK native libraries. A
         // symlink keeps Python's expected import filename while the real ELF
