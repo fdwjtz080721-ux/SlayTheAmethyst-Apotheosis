@@ -15,6 +15,7 @@ on:
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/jni/apotheosis_python_exec.c"
       - "app/src/main/jni/sling_audio.cpp"
+      - "app/src/main/jni/ctxbridges/swappy_bridge.cpp"
       - "app/src/main/java/io/stamethyst/backend/crash/ProcessExitInfoCapture.kt"
       - "app/src/main/java/io/stamethyst/backend/diag/DiagnosticsArchiveBuilder.kt"
       - "tools/stage_apotheosis_native_extensions.py"
