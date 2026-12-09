@@ -422,7 +422,7 @@ internal object ApotheosisLinuxRuntime {
             process.inputStream.bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     synchronized(output) { output.append(line).append('\n') }
-                    runCatching { logFile.appendText(line + "\\n") }
+                    runCatching { logFile.appendText(line + "\n") }
                     when (line.trim()) {
                         "APOTHEOSIS_STAGE:apt-update" -> progressCallback?.onProgress(97, "正在更新 Debian 软件源…")
                         "APOTHEOSIS_STAGE:apt-install" -> progressCallback?.onProgress(97, "正在安装 Python 系统组件…")
