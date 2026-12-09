@@ -95,6 +95,13 @@ object ProcessExitInfoCapture {
         return readLatestInterestingProcessExitTraceApi30(context, launchedAfterTimestampMs)
     }
 
+    /** Reads the most recent native-crash tombstone for either the launcher or game process. */
+    @JvmStatic
+    fun readLatestPackageNativeCrashTrace(context: Context): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return readLatestPackageNativeCrashTraceApi30(context)
+    }
+
     @JvmStatic
     fun summarizeProcessExitTrace(traceText: String?): String? {
         val normalized = traceText
@@ -176,6 +183,19 @@ object ProcessExitInfoCapture {
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
+    private fun readLatestPackageNativeCrashTraceApi30(context: Context): String? {
+        val latest = resolveLatestExitInfo(
+            context = context,
+            launchedAfterTimestampMs = 0L,
+            matcher = { it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE },
+            processNameMatcher = { processName, gameProcessName ->
+                processName == context.packageName || processName == gameProcessName
+            }
+        ) ?: return null
+        return readTraceText(latest)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun buildSummary(latest: ApplicationExitInfo): ProcessExitSummary {
         val processName = latest.processName.trim()
         return ProcessExitSummary(
@@ -206,7 +226,10 @@ object ProcessExitInfoCapture {
     private fun resolveLatestExitInfo(
         context: Context,
         launchedAfterTimestampMs: Long,
-        matcher: (ApplicationExitInfo) -> Boolean
+        matcher: (ApplicationExitInfo) -> Boolean,
+        processNameMatcher: (String, String) -> Boolean = { processName, gameProcessName ->
+            processName == gameProcessName
+        }
     ): ApplicationExitInfo? {
         val manager = context.getSystemService(ActivityManager::class.java) ?: return null
         val reasons = try {
@@ -224,7 +247,7 @@ object ProcessExitInfoCapture {
             .firstOrNull { exitInfo ->
                 matcher(exitInfo) &&
                     exitInfo.timestamp >= launchedAfterTimestampMs &&
-                    exitInfo.processName == gameProcessName
+                    processNameMatcher(exitInfo.processName, gameProcessName)
             }
     }
 
