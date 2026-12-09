@@ -2,6 +2,7 @@ package io.stamethyst.backend.ai
 
 import android.content.Context
 import android.system.Os
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -53,14 +54,24 @@ internal object ApotheosisPythonRuntime {
         }
 
         val smokeCode = """
-            import json, os, sys, numpy as np, sts_env, sts_bridge.agent
+            import sys
+            print('APOTHEOSIS_CHILD_STAGE:python-start:' + sys.version.split()[0], flush=True)
+            import numpy as np
+            print('APOTHEOSIS_CHILD_STAGE:numpy-imported:' + np.__version__, flush=True)
+            import sts_env
+            assert sts_env.vocab_names(), 'sts_env native vocabularies are empty'
+            print('APOTHEOSIS_CHILD_STAGE:sts-env-imported', flush=True)
+            import sts_bridge.agent
             from sts_bridge.net import Net, model_files
             from sts_bridge.shadow import Shadow
+            print('APOTHEOSIS_CHILD_STAGE:bridge-imported', flush=True)
             assert np.asarray([1, 2, 3], dtype=np.int64).sum() == 6
-            assert sts_env.vocab_names(), 'sts_env native vocabularies are empty'
+            import json, os
             model = os.path.join(sys.prefix, 'models', 'pi3c10')
             assert os.path.isfile(os.path.join(model, 'agent.npz'))
+            print('APOTHEOSIS_CHILD_STAGE:model-load-start', flush=True)
             net = Net.load(model)
+            print('APOTHEOSIS_CHILD_STAGE:model-loaded', flush=True)
             meta = json.loads(model_files(model)[0].read_text())
             shadow = Shadow(1, 20, env_base=meta['env_config'], stop='none', final_act=True, free_kill=False)
             mask = np.asarray(shadow.mask(), dtype=bool)
@@ -72,7 +83,7 @@ internal object ApotheosisPythonRuntime {
             print('ready', flush=True)
             message = sys.stdin.readline().strip()
             assert message == 'PIPE_TEST', 'child stdin pipe did not deliver the test message'
-            print('APOTHEOSIS_CHILD_OK:' + sys.version.split()[0] + ':' + message)
+            print('APOTHEOSIS_CHILD_OK:' + sys.version.split()[0] + ':' + message, flush=True)
         """.trimIndent()
 
         val builder = ProcessBuilder(executable.absolutePath, "--python-home", pythonHome.absolutePath, "-c", smokeCode)
@@ -93,6 +104,13 @@ internal object ApotheosisPythonRuntime {
         } catch (error: IOException) {
             throw IOException("Unable to start the packaged CPython child process: ${error.message}", error)
         }
+        // Drain stdout/stderr while the child is running. Waiting before reading
+        // can hide the last diagnostic if a native extension fills the pipe.
+        val capturedOutput = ByteArrayOutputStream()
+        val outputReader = Thread({
+            process.inputStream.use { input -> input.copyTo(capturedOutput) }
+        }, "apotheosis-cpython-output")
+        outputReader.start()
         process.outputStream.bufferedWriter().use { writer ->
             writer.write("PIPE_TEST\n")
             writer.flush()
@@ -101,10 +119,14 @@ internal object ApotheosisPythonRuntime {
         if (!completed) {
             process.destroyForcibly()
             process.waitFor()
-            throw IOException("Packaged CPython child process timed out after 60 seconds")
+            outputReader.join(5_000)
+            throw IOException(
+                "Packaged CPython child process timed out after 60 seconds: " +
+                    capturedOutput.toString(Charsets.UTF_8.name()).takeLast(4000)
+            )
         }
-
-        val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+        outputReader.join(5_000)
+        val output = capturedOutput.toString(Charsets.UTF_8.name()).trim()
         if (process.exitValue() != 0) {
             throw IOException(
                 "Packaged CPython child process failed with exit ${process.exitValue()}: " +
