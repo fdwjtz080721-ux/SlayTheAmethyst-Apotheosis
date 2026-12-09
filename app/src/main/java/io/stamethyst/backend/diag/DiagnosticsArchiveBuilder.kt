@@ -3,6 +3,7 @@ package io.stamethyst.backend.diag
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import io.stamethyst.backend.ai.ApotheosisLinuxRuntime
 import io.stamethyst.backend.crash.LatestLogCrashDetector
 import io.stamethyst.backend.easytier.EasyTierConfigRepository
 import io.stamethyst.backend.easytier.EasyTierDiagnosticsStore
@@ -373,6 +374,21 @@ internal object DiagnosticsArchiveBuilder {
                 zipOutput,
                 RuntimePaths.startupTraceLog(context),
                 "sts/logs/startup_trace.log"
+            )
+
+            // PRoot/CPython validation runs before the JVM starts. Preserve its live
+            // command output in the standard diagnostics archive so a stalled
+            // Greedy check can be diagnosed without adb/root access.
+            val apotheosisRuntimeRoot = ApotheosisLinuxRuntime.paths(context).root
+            exportedCount += writeOptionalFile(
+                zipOutput,
+                File(apotheosisRuntimeRoot, "setup.log"),
+                "sts/logs/apotheosis-proot-setup.log"
+            )
+            exportedCount += writeOptionalFile(
+                zipOutput,
+                File(apotheosisRuntimeRoot, "setup.previous.log"),
+                "sts/logs/apotheosis-proot-setup.previous.log"
             )
 
             exportedCount += writeOptionalFile(
