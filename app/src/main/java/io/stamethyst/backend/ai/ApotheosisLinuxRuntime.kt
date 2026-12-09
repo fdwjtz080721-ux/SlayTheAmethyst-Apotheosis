@@ -26,7 +26,7 @@ import org.json.JSONObject
 internal object ApotheosisLinuxRuntime {
     private const val DISTRO = "debian"
     private const val GUEST_ROOT = "/opt/apotheosis"
-    private const val READY_VERSION = "debian-stable-py313-numpy-engine-1.3.0-greedy-v1"
+    private const val READY_VERSION = "debian-stable-py313-numpy-engine-1.3.0-greedy-v2-runtime-repair"
     private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
@@ -468,8 +468,10 @@ internal object ApotheosisLinuxRuntime {
         extraBinds: List<Pair<File, String>> = emptyList()
     ): String {
         // PRoot's login environment is not guaranteed to preserve host-side
-        // variables. Define the guest mount explicitly for every guest script.
-        val guestScript = "export GUEST_ROOT='$GUEST_ROOT'\n" + script
+        // variables. Define GUEST_ROOT before the caller's strict-mode script.
+        // Use a literal guest path so shell expansion never depends on Android
+        // ProcessBuilder environment inheritance or Kotlin interpolation.
+        val guestScript = "GUEST_ROOT='/opt/apotheosis'\nexport GUEST_ROOT\n" + script
         return runPrCli(
             context,
             paths,
