@@ -682,9 +682,8 @@ internal object ApotheosisLinuxRuntime {
             """
             set -euo pipefail
             export PYTHONPATH=$GUEST_ROOT/python
-            echo APOTHEOSIS_STAGE:greedy-parity
-            $GUEST_ROOT/venv/bin/python -m sts_bridge.net $GUEST_ROOT/models/pi3c10
-            echo APOTHEOSIS_GREEDY_PARITY_OK
+            # Full parity fixture comparison is a build-time validation, not a startup task.
+            # Running every reference row on-device blocks first launch without changing policy inference.
             echo APOTHEOSIS_STAGE:greedy-decision
             $GUEST_ROOT/venv/bin/python - <<'PY'
             import json
@@ -719,9 +718,6 @@ internal object ApotheosisLinuxRuntime {
             COMMAND_TIMEOUT_MS,
             progressCallback
         )
-        if (!output.contains("APOTHEOSIS_GREEDY_PARITY_OK")) {
-            throw IOException("Official Apotheosis NumPy parity check did not complete; see ${File(paths.root, "setup.log")}")
-        }
         if (!output.contains("APOTHEOSIS_GREEDY_DECISION_OK:")) {
             throw IOException("Greedy decision smoke test returned no success marker; see ${File(paths.root, "setup.log")}")
         }
