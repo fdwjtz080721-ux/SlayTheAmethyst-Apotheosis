@@ -182,7 +182,7 @@ internal object ApotheosisLinuxRuntime {
         if (parent != null && !parent.exists()) parent.mkdirs()
         FileOutputStream(logFile, true).bufferedWriter().use { writer ->
             writer.append(System.currentTimeMillis().toString())
-                .append(" ").append(event).append('\\n')
+                .append(" ").append(event).append('\n')
             writer.flush()
         }
     }
