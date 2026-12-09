@@ -20,13 +20,13 @@ import org.json.JSONObject
  * Hosts the upstream Linux ARM64 runtime inside the launcher with PRoot.
  *
  * The Android process stays Bionic/CPython. PRoot runs a Debian ARM64
- * userspace, where the official Linux ARM64 CPU-only PyTorch wheel and the
- * upstream self-sts-engine wheel can be used without rewriting Lookahead.
+ * userspace, where the original NumPy policy and upstream self-sts-engine wheel
+ * run without installing the optional PyTorch full-search stack.
  */
 internal object ApotheosisLinuxRuntime {
     private const val DISTRO = "debian"
     private const val GUEST_ROOT = "/opt/apotheosis"
-    private const val READY_VERSION = "debian-stable-py313-torch-2.13.0-cpu-engine-1.3.0-v1"
+    private const val READY_VERSION = "debian-stable-py313-numpy-engine-1.3.0-greedy-v1"
     private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
@@ -54,12 +54,6 @@ internal object ApotheosisLinuxRuntime {
         }
     }
 
-    private val weights = listOf(
-        Weight("pi3c10.pt", "3ec882117016018eeeeea115442a5a973cc969128d5da58ee1c38554b14220cc"),
-        Weight("Wp3c10.pt", "81527fdc01a23480c0f49d832d6e9b870e46e714c98f35cd564d08b46bb6046b"),
-        Weight("vp_c10.pt", "176592addd0844704785ee5c5240b7b5ddd4c0bc223c481c69760b1de214b310")
-    )
-
     @Synchronized
     @Throws(IOException::class)
     fun prepareForAgent(
@@ -76,9 +70,6 @@ internal object ApotheosisLinuxRuntime {
         if (setupNeeded) ensureFreeSpace(appContext)
         stagePythonSources(pythonHome, paths)
         stageEngineWheel(appContext, paths)
-        stageRecipe(appContext, paths)
-        stageGeneratedCardDefinitions(appContext, paths)
-        ensureWeights(paths, progressCallback)
 
         if (!paths.rootfs.isDirectory) {
             reportProgress(progressCallback, 96, "Installing Debian ARM64 Linux runtime")
@@ -94,7 +85,7 @@ internal object ApotheosisLinuxRuntime {
         }
 
         if (setupNeeded) {
-            progressCallback?.onProgress(97, "Installing Python and PyTorch CPU runtime")
+            progressCallback?.onProgress(97, "Installing Python and NumPy runtime")
             runGuest(
                 appContext,
                 paths,
@@ -114,10 +105,6 @@ internal object ApotheosisLinuxRuntime {
                 ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 --upgrade pip
                 echo APOTHEOSIS_STAGE:numpy
                 ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'numpy>=2.0'
-                echo APOTHEOSIS_STAGE:torch
-                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'torch==2.13.0+cpu' \
-                  --index-url https://download.pytorch.org/whl/cpu \
-                  --extra-index-url https://pypi.org/simple
                 echo APOTHEOSIS_STAGE:engine
                 ${'$'}GUEST_ROOT/venv/bin/python -m pip install --no-deps --retries 3 --timeout 30 ${'$'}GUEST_ROOT/${'$'}ENGINE_WHEEL_NAME
                 echo APOTHEOSIS_STAGE:cleanup
@@ -127,8 +114,8 @@ internal object ApotheosisLinuxRuntime {
                 COMMAND_TIMEOUT_MS,
                 progressCallback
             )
-            progressCallback?.onProgress(99, "Checking full-search models and runtime")
-            validateFullSearchRuntime(appContext, paths)
+            progressCallback?.onProgress(99, "Checking Greedy AI runtime")
+            validateGreedyRuntime(appContext, paths)
             paths.readyMarker.writeText(READY_VERSION)
         }
 
@@ -242,7 +229,7 @@ internal object ApotheosisLinuxRuntime {
         val available = StatFs(context.filesDir.absolutePath).availableBytes
         if (available < MIN_FREE_BYTES) {
             throw IOException(
-                "The full-search Linux runtime needs about 2 GB of free app storage; " +
+                "The Linux AI runtime needs about 2 GB of free app storage; " +
                     "available: ${available / (1024 * 1024)} MB"
             )
         }
@@ -279,24 +266,6 @@ internal object ApotheosisLinuxRuntime {
         copyAsset(context, "apotheosis-linux/$ENGINE_WHEEL_NAME", File(paths.data, ENGINE_WHEEL_NAME))
     }
 
-    private fun stageRecipe(context: Context, paths: Paths) {
-        copyAsset(
-            context,
-            "apotheosis-linux/recipe_full.json",
-            File(paths.data, "models/torch/recipe_full.json")
-        )
-    }
-
-    private fun stageGeneratedCardDefinitions(context: Context, paths: Paths) {
-        // sts_train.encoding.card_defs reads this generated upstream source file at runtime.
-        // It is not part of the Python wheel, so ship the exact file from the pinned source checkout.
-        copyAsset(
-            context,
-            "apotheosis-linux/crates/sts-generated/src/cards.rs",
-            File(paths.data, "crates/sts-generated/src/cards.rs")
-        )
-    }
-
     private fun copyAsset(context: Context, assetPath: String, target: File) {
         val parent = target.parentFile
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
@@ -317,23 +286,6 @@ internal object ApotheosisLinuxRuntime {
             temporary.delete()
             if (error is IOException) throw error
             throw IOException("Unable to stage APK asset $assetPath: ${error.message}", error)
-        }
-    }
-
-    private fun ensureWeights(paths: Paths, progressCallback: StartupProgressCallback?) {
-        val targetDir = File(paths.data, "models/torch")
-        if (!targetDir.exists() && !targetDir.mkdirs()) {
-            throw IOException("Unable to create full-search model directory: $targetDir")
-        }
-        val total = weights.size
-        for ((index, weight) in weights.withIndex()) {
-            val target = File(targetDir, weight.name)
-            if (target.isFile && sha256(target) == weight.sha256) continue
-            progressCallback?.onProgress(
-                98,
-                "Downloading full-search model ${index + 1}/$total: ${weight.name}"
-            )
-            downloadWeight(weight, target)
         }
     }
 
@@ -526,51 +478,13 @@ internal object ApotheosisLinuxRuntime {
         return text
     }
 
-    fun validateFullSearchRuntime(context: Context, paths: Paths) {
-        val validationJob = JSONObject().apply {
-            put("search", "full")
-            put("search_ckpt", "$GUEST_ROOT/models/torch/pi3c10.pt")
-            put("search_recipe", "$GUEST_ROOT/models/torch/recipe_full.json")
-            put("search_device", "cpu")
-            put("search_seed", 0)
-            put(
-                "search_nets",
-                JSONObject().apply {
-                    put("combat_v_net", "$GUEST_ROOT/models/torch/vp_c10.pt")
-                    put("combat_w_net", "$GUEST_ROOT/models/torch/Wp3c10.pt")
-                    put("macro_w_net", "$GUEST_ROOT/models/torch/Wp3c10.pt")
-                }
-            )
-        }
-        File(paths.data, "validate_job.json").writeText(validationJob.toString(2))
-        File(paths.data, "validate_full_search.py").writeText(
-            """
-            import json
-            from sts_bridge.search_torch import from_job
-            from sts_bridge.shadow import env_config
-            root = "$GUEST_ROOT"
-            job = json.load(open(root + "/validate_job.json", encoding="utf-8"))
-            meta = json.load(open(root + "/models/pi3c10/agent.json", encoding="utf-8"))
-            cfg = env_config(20, meta.get("env_config"), "none", True, False)
-            player = from_job(job, cfg)
-            player.close()
-            print("APOTHEOSIS_FULL_SEARCH_RUNTIME_OK", flush=True)
-            """.trimIndent()
-        )
-        val output = runGuest(
-            context,
-            paths,
+    fun validateGreedyRuntime(context: Context, paths: Paths) {
+        val output = runGuest(context, paths,
             """
             set -euo pipefail
             export PYTHONPATH=$GUEST_ROOT/python
-            test -s $GUEST_ROOT/crates/sts-generated/src/cards.rs
-            $GUEST_ROOT/venv/bin/python -c 'import torch, sts_env; from sts_train.encoding.card_defs import card_defs; assert torch.version.cuda is None; assert sts_env.vocab_names(); assert card_defs()'
-            $GUEST_ROOT/venv/bin/python $GUEST_ROOT/validate_full_search.py
-            """.trimIndent(),
-            COMMAND_TIMEOUT_MS
-        )
-        if (!output.contains("APOTHEOSIS_FULL_SEARCH_RUNTIME_OK")) {
-            throw IOException("Full-search runtime validation returned no success marker")
-        }
+            $GUEST_ROOT/venv/bin/python -c 'import numpy, sts_env; from sts_bridge.net import Net; from pathlib import Path; p=Path("$GUEST_ROOT/models/pi3c10"); Net.load(p); assert sts_env.vocab_names(); print("APOTHEOSIS_GREEDY_RUNTIME_OK", flush=True)'
+            """.trimIndent(), COMMAND_TIMEOUT_MS)
+        if (!output.contains("APOTHEOSIS_GREEDY_RUNTIME_OK")) throw IOException("Greedy runtime validation returned no success marker")
     }
 }
