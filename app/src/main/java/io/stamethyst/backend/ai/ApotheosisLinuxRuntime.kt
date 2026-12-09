@@ -447,12 +447,12 @@ internal object ApotheosisLinuxRuntime {
                     while (true) {
                         val line = input.readLine() ?: break
                         synchronized(output) {
-                            output.append(line).append('\\n')
+                            output.append(line).append('\n')
                             if (output.length > MAX_CAPTURED_OUTPUT_CHARS) {
                                 output.delete(0, output.length - MAX_CAPTURED_OUTPUT_CHARS)
                             }
                         }
-                        runCatching { log.append(line).append('\\n'); log.flush() }
+                        runCatching { log.append(line).append('\n'); log.flush() }
                         when (line.trim()) {
                             "APOTHEOSIS_STAGE:apt-update" -> reportProgress(progressCallback, 97, "正在更新 Debian 软件源…")
                             "APOTHEOSIS_STAGE:apt-install" -> reportProgress(progressCallback, 97, "正在安装 Python 系统组件…")
