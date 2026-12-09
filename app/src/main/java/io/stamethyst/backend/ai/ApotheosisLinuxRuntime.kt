@@ -639,10 +639,10 @@ internal object ApotheosisLinuxRuntime {
             COMMAND_TIMEOUT_MS
         )
         if (!output.contains("APOTHEOSIS_GREEDY_PARITY_OK")) {
-            throw IOException("Official Apotheosis NumPy parity check did not complete; see \${File(paths.root, "setup.log")}")
+            throw IOException("Official Apotheosis NumPy parity check did not complete; see ${File(paths.root, "setup.log")}")
         }
         if (!output.contains("APOTHEOSIS_GREEDY_DECISION_OK:")) {
-            throw IOException("Greedy decision smoke test returned no success marker; see \${File(paths.root, "setup.log")}")
+            throw IOException("Greedy decision smoke test returned no success marker; see ${File(paths.root, "setup.log")}")
         }
     }
 }
