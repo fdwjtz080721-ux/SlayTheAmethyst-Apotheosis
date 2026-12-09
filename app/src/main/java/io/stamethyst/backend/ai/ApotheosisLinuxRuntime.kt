@@ -251,9 +251,10 @@ internal object ApotheosisLinuxRuntime {
         val sourceModel = File(pythonHome, "models/pi3c10")
         val targetModel = File(paths.data, "models/pi3c10")
         if (!sourceModel.isDirectory || !File(sourceModel, "agent.json").isFile ||
-            !File(sourceModel, "agent.npz").isFile
+            !File(sourceModel, "agent.npz").isFile ||
+            !File(sourceModel, "parity.npz").isFile
         ) {
-            throw IOException("The pi3c10 NumPy policy export is missing from $pythonHome")
+            throw IOException("The pi3c10 NumPy policy export or official parity fixture is missing from $pythonHome")
         }
         if (!sourceModel.copyRecursively(targetModel, overwrite = true)) {
             throw IOException("Unable to stage the pi3c10 policy export")
