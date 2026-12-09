@@ -28,7 +28,7 @@ import org.json.JSONObject
 internal object ApotheosisLinuxRuntime {
     private const val DISTRO = "debian"
     private const val GUEST_ROOT = "/opt/apotheosis"
-    private const val READY_VERSION = "debian-stable-py313-numpy-engine-1.3.0-greedy-v2-runtime-repair"
+    private const val READY_VERSION = "debian-stable-py313-numpy-2.2.6-engine-1.3.0-greedy-v3-cpu-fix"
     private const val ENGINE_WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
     private const val MIN_FREE_BYTES = 2_000_000_000L
     private const val COMMAND_TIMEOUT_MS = 45L * 60L * 1000L
@@ -119,7 +119,7 @@ internal object ApotheosisLinuxRuntime {
                 echo APOTHEOSIS_STAGE:pip-upgrade
                 ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 --upgrade pip
                 echo APOTHEOSIS_STAGE:numpy
-                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'numpy>=2.0'
+                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'numpy==2.2.6'
                 echo APOTHEOSIS_STAGE:engine
                 ${'$'}GUEST_ROOT/venv/bin/python -m pip install --no-deps --retries 3 --timeout 30 ${'$'}GUEST_ROOT/${'$'}ENGINE_WHEEL_NAME
                 echo APOTHEOSIS_STAGE:cleanup
@@ -287,6 +287,16 @@ internal object ApotheosisLinuxRuntime {
         }
         if (!sourceModel.copyRecursively(targetModel, overwrite = true)) {
             throw IOException("Unable to stage the pi3c10 policy export")
+        }
+        // Verify all policy inputs after copying into the PRoot bind tree.
+        for (name in listOf("agent.json", "agent.npz", "parity.npz")) {
+            val source = File(sourceModel, name)
+            val staged = File(targetModel, name)
+            if (!staged.isFile || staged.length() != source.length() ||
+                sha256(staged) != sha256(source)
+            ) {
+                throw IOException("Staged Greedy model asset failed integrity check: $name")
+            }
         }
         File(paths.data, "runs").mkdirs()
 
@@ -541,6 +551,11 @@ internal object ApotheosisLinuxRuntime {
         environment["HOME"] = paths.home.absolutePath
         environment["PATH"] = "${paths.prefix.absolutePath}/bin:/system/bin:/system/xbin"
         environment["LANG"] = "C.UTF-8"
+        // Keep BLAS worker pools bounded on mobile ARM CPUs inside PRoot.
+        environment["OPENBLAS_NUM_THREADS"] = "1"
+        environment["OMP_NUM_THREADS"] = "1"
+        environment["MKL_NUM_THREADS"] = "1"
+        environment["NUMEXPR_NUM_THREADS"] = "1"
         environment["TERM"] = "xterm-256color"
         val dns = dnsServers(context)
         if (dns.isNotBlank()) environment["APP_DNS_SERVERS"] = dns
