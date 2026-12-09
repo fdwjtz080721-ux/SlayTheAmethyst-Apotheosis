@@ -130,6 +130,8 @@ jobs:
 
           python3 -m zipfile -e "$NUMPY_WHEEL" "$SITE_PACKAGES"
           cp -a apotheosis/python/sts_bridge "$SITE_PACKAGES/"
+          # Runtime staging keeps the upstream trainer package available, but Greedy jobs never import its Torch search path.
+          cp -a apotheosis/python/sts_train "$SITE_PACKAGES/"
           cp -a apotheosis/engine/python/sts_env "$SITE_PACKAGES/"
           cp "$ENGINE_SO" "$SITE_PACKAGES/sts_env/_native.abi3.so"
 
