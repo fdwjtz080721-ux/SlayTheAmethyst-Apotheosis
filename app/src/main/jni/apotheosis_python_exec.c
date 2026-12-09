@@ -45,25 +45,41 @@ int main(int argc, char **argv) {
     }
 
     if (!PyStatus_Exception(status)) {
-        const size_t home_len = strlen(home);
-        const char suffix[] = "/site-packages";
-        char *site_path = PyMem_RawMalloc(home_len + sizeof(suffix));
-        if (site_path == NULL) {
-            status = PyStatus_NoMemory();
-        } else {
-            memcpy(site_path, home, home_len);
-            memcpy(site_path + home_len, suffix, sizeof(suffix));
-            wchar_t *wide_site_path = Py_DecodeLocale(site_path, NULL);
-            PyMem_RawFree(site_path);
-            if (wide_site_path == NULL) {
-                status = PyStatus_Error("could not decode site-packages path");
-            } else {
-                status = PyWideStringList_Append(&config.module_search_paths, wide_site_path);
-                if (!PyStatus_Exception(status)) {
-                    config.module_search_paths_set = 1;
-                }
-                PyMem_RawFree(wide_site_path);
+        /*
+         * Setting module_search_paths_set disables CPython's automatic path
+         * calculation. Therefore every required path must be supplied here:
+         * the standard library (which contains encodings), optional native
+         * extension modules, and third-party site-packages.
+         */
+        const char *suffixes[] = {
+            "/lib/python3.14",
+            "/lib/python3.14/lib-dynload",
+            "/site-packages"
+        };
+        for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); ++i) {
+            const size_t home_len = strlen(home);
+            const size_t suffix_len = strlen(suffixes[i]);
+            char *path = PyMem_RawMalloc(home_len + suffix_len + 1);
+            if (path == NULL) {
+                status = PyStatus_NoMemory();
+                break;
             }
+            memcpy(path, home, home_len);
+            memcpy(path + home_len, suffixes[i], suffix_len + 1);
+            wchar_t *wide_path = Py_DecodeLocale(path, NULL);
+            PyMem_RawFree(path);
+            if (wide_path == NULL) {
+                status = PyStatus_Error("could not decode CPython module search path");
+                break;
+            }
+            status = PyWideStringList_Append(&config.module_search_paths, wide_path);
+            PyMem_RawFree(wide_path);
+            if (PyStatus_Exception(status)) {
+                break;
+            }
+        }
+        if (!PyStatus_Exception(status)) {
+            config.module_search_paths_set = 1;
         }
     }
 
