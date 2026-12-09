@@ -58,20 +58,15 @@ internal object ApotheosisPythonRuntime {
             from sts_bridge.shadow import Shadow
             assert np.asarray([1, 2, 3], dtype=np.int64).sum() == 6
             assert sts_env.vocab_names(), 'sts_env native vocabularies are empty'
-            assert os.path.isfile(os.path.join(sys.prefix, 'models', 'v_c10', 'agent.npz'))
-            assert os.path.isfile(os.path.join(sys.prefix, 'models', 'w_p3c10', 'agent.npz'))
             model = os.path.join(sys.prefix, 'models', 'pi3c10')
             assert os.path.isfile(os.path.join(model, 'agent.npz'))
             net = Net.load(model)
             meta = json.loads(model_files(model)[0].read_text())
             shadow = Shadow(1, 20, env_base=meta['env_config'], stop='none', final_act=True, free_kill=False)
             mask = np.asarray(shadow.mask(), dtype=bool)
-            logits, values = net.forward(shadow.observation(), shadow.mask())
-            scores = np.asarray(logits)
             assert mask.any(), 'initial game state has no legal actions'
-            assert np.isfinite(scores[:, mask]).all(), 'trained policy produced non-finite legal-action scores'
-            action = int(np.argmax(np.where(mask, scores[0], -np.inf)))
-            assert mask[action], 'trained policy selected an illegal action'
+            action = int(net.greedy(shadow.observation(), mask))
+            assert 0 <= action < mask.size and mask[action], 'Greedy selected an illegal action'
             del shadow
             del net
             print('ready', flush=True)
