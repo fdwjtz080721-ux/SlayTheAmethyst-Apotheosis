@@ -155,12 +155,19 @@ jobs:
           unzip -t "$ASSET_ROOT/mods/SelfStsBridge.jar" >/dev/null
           unzip -t "$ASSET_ROOT/mods/CommunicationMod.jar" >/dev/null
 
-          # Keep all three released inference exports; training checkpoints and torch are not required.
-          mkdir -p "$ASSET_ROOT/models"
-          for model in pi3c10 v_c10 w_p3c10; do
-            mkdir -p "$ASSET_ROOT/models/$model"
-            cp "apotheosis/models/$model/agent.json" "apotheosis/models/$model/agent.npz" "$ASSET_ROOT/models/$model/"
-          done
+          # Greedy needs only the pi3c10 NumPy policy and its official parity fixtures.
+          mkdir -p "$ASSET_ROOT/models/pi3c10"
+          cp apotheosis/models/pi3c10/agent.json \
+            apotheosis/models/pi3c10/agent.npz \
+            apotheosis/models/pi3c10/parity.npz \
+            "$ASSET_ROOT/models/pi3c10/"
+
+          # Pin the exact upstream game profile and JAR checksum for isolated Android game data.
+          mkdir -p "$ASSET_ROOT/profile"
+          cp apotheosis/data/profile/profile.json \
+            apotheosis/data/profile/profile.sha256 \
+            apotheosis/data/profile/jar.sha256 \
+            "$ASSET_ROOT/profile/"
 
           # NumPy wheels may carry private shared libraries outside the package directory.
           if [ -d "$SITE_PACKAGES/numpy.libs" ]; then
@@ -175,8 +182,10 @@ jobs:
           test -f "$ASSET_ROOT/mods/SelfStsLaunch.jar"
           test -f "$ASSET_ROOT/mods/CommunicationMod.jar"
           test -f "$ASSET_ROOT/models/pi3c10/agent.npz"
-          test -f "$ASSET_ROOT/models/v_c10/agent.npz"
-          test -f "$ASSET_ROOT/models/w_p3c10/agent.npz"
+          test -f "$ASSET_ROOT/models/pi3c10/parity.npz"
+          test -f "$ASSET_ROOT/profile/profile.json"
+          test -f "$ASSET_ROOT/profile/profile.sha256"
+          test -f "$ASSET_ROOT/profile/jar.sha256"
           test -s app/src/main/assets/apotheosis-linux/crates/sts-generated/src/cards.rs
 
           echo "Packaged Python dependencies and model exports:"
@@ -299,8 +308,10 @@ jobs:
           grep -F "assets/apotheosis-python/mods/SelfStsLaunch.jar" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/mods/CommunicationMod.jar" "$RUNNER_TEMP/apk-contents.txt"
           grep -F "assets/apotheosis-python/models/pi3c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
-          grep -F "assets/apotheosis-python/models/v_c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
-          grep -F "assets/apotheosis-python/models/w_p3c10/agent.npz" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/models/pi3c10/parity.npz" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/profile/profile.json" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/profile/profile.sha256" "$RUNNER_TEMP/apk-contents.txt"
+          grep -F "assets/apotheosis-python/profile/jar.sha256" "$RUNNER_TEMP/apk-contents.txt"
           python3 - "$APK" <<'PY'
           import json
           import sys
