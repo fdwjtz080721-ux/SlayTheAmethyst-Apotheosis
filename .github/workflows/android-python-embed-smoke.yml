@@ -1,5 +1,5 @@
 name: Android CPython Embed Smoke APK
-# Package CPython, NumPy, the Apotheosis engine, bridge code and model exports into an ARM64 APK.
+# Package CPython, NumPy, the Apotheosis engine, bridge code and model exports into an ARM64 APK.\n# Greedy parity diagnostics emit model-load, archive-load and per-observation progress markers.
 
 on:
   workflow_dispatch:
