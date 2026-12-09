@@ -101,8 +101,7 @@ internal object ApotheosisLinuxRuntime {
                 """
                 set -euo pipefail
                 export DEBIAN_FRONTEND=noninteractive
-                export PIP_CACHE_DIR=${'
-                echo APOTHEOSIS_STAGE:apt-update
+                export PIP_CACHE_DIR="${'                echo APOTHEOSIS_STAGE:apt-update
                 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
                 echo APOTHEOSIS_STAGE:apt-install
                 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y --no-install-recommends python3-venv python3-pip ca-certificates libgomp1
@@ -572,10 +571,9 @@ internal object ApotheosisLinuxRuntime {
         }
     }
 }
-}GUEST_ROOT/pip-cache
+}GUEST_ROOT/pip-cache"
                 export ENGINE_WHEEL_NAME='$ENGINE_WHEEL_NAME'
-                mkdir -p "${'
-                echo APOTHEOSIS_STAGE:apt-update
+                mkdir -p "${'                echo APOTHEOSIS_STAGE:apt-update
                 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
                 echo APOTHEOSIS_STAGE:apt-install
                 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y --no-install-recommends python3-venv python3-pip ca-certificates libgomp1
