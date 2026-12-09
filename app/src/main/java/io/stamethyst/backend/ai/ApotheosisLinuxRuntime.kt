@@ -115,7 +115,7 @@ internal object ApotheosisLinuxRuntime {
                 progressCallback
             )
             progressCallback?.onProgress(99, "Checking Greedy AI runtime")
-            validateGreedyRuntime(appContext, paths)
+            validateGreedyRuntime(appContext, paths, progressCallback)
             paths.readyMarker.writeText(READY_VERSION)
         }
 
@@ -552,6 +552,8 @@ internal object ApotheosisLinuxRuntime {
                             "APOTHEOSIS_STAGE:numpy" -> reportProgress(progressCallback, 98, "正在安装 NumPy…")
                             "APOTHEOSIS_STAGE:engine" -> reportProgress(progressCallback, 98, "正在安装 Apotheosis 搜索引擎…")
                             "APOTHEOSIS_STAGE:cleanup" -> reportProgress(progressCallback, 99, "正在整理运行环境…")
+                            "APOTHEOSIS_STAGE:greedy-parity" -> reportProgress(progressCallback, 99, "正在校验 Greedy AI 模型…")
+                            "APOTHEOSIS_STAGE:greedy-decision" -> reportProgress(progressCallback, 99, "正在测试 Greedy AI 决策…")
                         }
                     }
                 }
@@ -597,7 +599,12 @@ internal object ApotheosisLinuxRuntime {
         return text
     }
 
-    fun validateGreedyRuntime(context: Context, paths: Paths) {
+    fun validateGreedyRuntime(
+        context: Context,
+        paths: Paths,
+        progressCallback: StartupProgressCallback? = null
+    ) {
+        reportProgress(progressCallback, 99, "正在校验 Greedy AI 模型…")
         val output = runGuest(
             context,
             paths,
@@ -638,7 +645,8 @@ internal object ApotheosisLinuxRuntime {
             )
             PY
             """.trimIndent(),
-            COMMAND_TIMEOUT_MS
+            COMMAND_TIMEOUT_MS,
+            progressCallback
         )
         if (!output.contains("APOTHEOSIS_GREEDY_PARITY_OK")) {
             throw IOException("Official Apotheosis NumPy parity check did not complete; see ${File(paths.root, "setup.log")}")
@@ -646,5 +654,6 @@ internal object ApotheosisLinuxRuntime {
         if (!output.contains("APOTHEOSIS_GREEDY_DECISION_OK:")) {
             throw IOException("Greedy decision smoke test returned no success marker; see ${File(paths.root, "setup.log")}")
         }
+        reportProgress(progressCallback, 99, "Greedy AI 运行环境检查完成")
     }
 }
