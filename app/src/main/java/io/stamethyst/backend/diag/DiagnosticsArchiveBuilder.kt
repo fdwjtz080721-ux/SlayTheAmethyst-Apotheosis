@@ -380,9 +380,35 @@ internal object DiagnosticsArchiveBuilder {
             // command output in the standard diagnostics archive so a stalled
             // Greedy check can be diagnosed without adb/root access.
             val apotheosisRuntimeRoot = ApotheosisLinuxRuntime.paths(context).root
+            val apotheosisSetupLog = File(apotheosisRuntimeRoot, "setup.log")
+            val apotheosisPreviousSetupLog = File(apotheosisRuntimeRoot, "setup.previous.log")
+            val apotheosisPythonRoot = File(context.filesDir, "apotheosis-python")
+            exportedCount += writeTextEntryAndCount(
+                zipOutput,
+                "sts/logs/apotheosis-runtime-file-status.txt",
+                buildString {
+                    append("Apotheosis runtime diagnostic snapshot\\n")
+                    append("capturedAtMs=").append(System.currentTimeMillis()).append('\\n')
+                    append("filesDir=").append(context.filesDir.absolutePath).append('\\n')
+                    append("runtimeRoot=").append(apotheosisRuntimeRoot.absolutePath).append('\\n')
+                    append("runtimeRootExists=").append(apotheosisRuntimeRoot.exists()).append('\\n')
+                    append("setupLog=").append(apotheosisSetupLog.absolutePath).append('\\n')
+                    append("setupLogExists=").append(apotheosisSetupLog.exists()).append('\\n')
+                    append("setupLogIsFile=").append(apotheosisSetupLog.isFile).append('\\n')
+                    append("setupLogBytes=").append(apotheosisSetupLog.length()).append('\\n')
+                    append("setupLogModifiedAtMs=").append(apotheosisSetupLog.lastModified()).append('\\n')
+                    append("previousSetupLogExists=").append(apotheosisPreviousSetupLog.exists()).append('\\n')
+                    append("previousSetupLogBytes=").append(apotheosisPreviousSetupLog.length()).append('\\n')
+                    append("pythonRoot=").append(apotheosisPythonRoot.absolutePath).append('\\n')
+                    append("pythonRootExists=").append(apotheosisPythonRoot.isDirectory).append('\\n')
+                    append("runtimeReadyMarkerExists=").append(File(apotheosisRuntimeRoot, "data/.linux-runtime-ready").isFile).append('\\n')
+                    append("startupTrace=").append(RuntimePaths.startupTraceLog(context).absolutePath).append('\\n')
+                    append("startupTraceExists=").append(RuntimePaths.startupTraceLog(context).isFile).append('\\n')
+                }
+            )
             exportedCount += writeOptionalFile(
                 zipOutput,
-                File(apotheosisRuntimeRoot, "setup.log"),
+                apotheosisSetupLog,
                 "sts/logs/apotheosis-proot-setup.log"
             )
             exportedCount += writeOptionalFile(
