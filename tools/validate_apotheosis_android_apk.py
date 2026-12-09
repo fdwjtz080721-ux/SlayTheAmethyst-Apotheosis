@@ -10,7 +10,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-WHEEL_NAME = "self_sts_engine-1.3.0-cp311-abi3-linux_aarch64.whl"
+WHEEL_NAME = "self_sts_engine-1.4.0-cp311-abi3-linux_aarch64.whl"
 ASSET_PREFIX = "assets/apotheosis-python/"
 LINUX_PREFIX = "assets/apotheosis-linux/"
 
