@@ -77,6 +77,7 @@ internal object ApotheosisLinuxRuntime {
         stagePythonSources(pythonHome, paths)
         stageEngineWheel(appContext, paths)
         stageRecipe(appContext, paths)
+        stageGeneratedCardDefinitions(appContext, paths)
         ensureWeights(paths, progressCallback)
 
         if (!paths.rootfs.isDirectory) {
@@ -282,6 +283,16 @@ internal object ApotheosisLinuxRuntime {
             context,
             "apotheosis-linux/recipe_full.json",
             File(paths.data, "models/torch/recipe_full.json")
+        )
+    }
+
+    private fun stageGeneratedCardDefinitions(context: Context, paths: Paths) {
+        // sts_train.encoding.card_defs reads this generated upstream source file at runtime.
+        // It is not part of the Python wheel, so ship the exact file from the pinned source checkout.
+        copyAsset(
+            context,
+            "apotheosis-linux/crates/sts-generated/src/cards.rs",
+            File(paths.data, "crates/sts-generated/src/cards.rs")
         )
     }
 
@@ -551,7 +562,8 @@ internal object ApotheosisLinuxRuntime {
             """
             set -euo pipefail
             export PYTHONPATH=$GUEST_ROOT/python
-            $GUEST_ROOT/venv/bin/python -c 'import torch, sts_env; assert torch.version.cuda is None; assert sts_env.vocab_names()'
+            test -s $GUEST_ROOT/crates/sts-generated/src/cards.rs
+            $GUEST_ROOT/venv/bin/python -c 'import torch, sts_env; from sts_train.encoding.card_defs import card_defs; assert torch.version.cuda is None; assert sts_env.vocab_names(); assert card_defs()'
             $GUEST_ROOT/venv/bin/python $GUEST_ROOT/validate_full_search.py
             """.trimIndent(),
             COMMAND_TIMEOUT_MS
