@@ -201,7 +201,18 @@ object ProcessExitInfoCapture {
             matcher = { it.reason == ApplicationExitInfo.REASON_SIGNALED },
             processNameMatcher = belongsToPackage
         ) ?: return null
-        return readTraceText(latest)
+        val trace = readTraceText(latest) ?: return null
+        return buildString {
+            append("processName=").append(latest.processName)
+            append(" pid=").append(latest.pid)
+            append(" reason=").append(reasonName(latest.reason))
+            append(" status=").append(latest.status)
+            append(" timestamp=").append(latest.timestamp)
+            latest.description?.takeIf { it.isNotBlank() }?.let {
+                append(" description=").append(it)
+            }
+            append("\\n\\n").append(trace)
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
