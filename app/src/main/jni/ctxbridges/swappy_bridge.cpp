@@ -12,7 +12,12 @@
 
 namespace {
 
-std::mutex g_swappy_mutex;
+// Keep this lock alive until process death. Renderer callbacks may still be
+// unwinding while the native bridge is being torn down on Android.
+std::mutex& swappy_mutex() {
+    static std::mutex* mutex = new std::mutex();
+    return *mutex;
+}
 bool g_swappy_initialized = false;
 bool g_swappy_enabled = false;
 std::atomic<int32_t> g_swappy_state{-1};
@@ -38,7 +43,7 @@ bool amethyst_swappy_init(JNIEnv* env, jobject activity, float target_fps) {
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(g_swappy_mutex);
+    std::lock_guard<std::mutex> lock(swappy_mutex());
     if (g_swappy_initialized) {
         return g_swappy_enabled;
     }
@@ -101,7 +106,7 @@ float amethyst_swappy_get_active_refresh_rate(void) {
 }
 
 void amethyst_swappy_set_window(ANativeWindow* window) {
-    std::lock_guard<std::mutex> lock(g_swappy_mutex);
+    std::lock_guard<std::mutex> lock(swappy_mutex());
     if (!g_swappy_initialized || !g_swappy_enabled) {
         return;
     }
@@ -112,7 +117,7 @@ void amethyst_swappy_set_window(ANativeWindow* window) {
 }
 
 bool amethyst_swappy_is_enabled(void) {
-    std::lock_guard<std::mutex> lock(g_swappy_mutex);
+    std::lock_guard<std::mutex> lock(swappy_mutex());
     return g_swappy_initialized && g_swappy_enabled;
 }
 
@@ -121,7 +126,7 @@ int amethyst_swappy_get_state(void) {
 }
 
 bool amethyst_swappy_swap(EGLDisplay display, EGLSurface surface) {
-    std::lock_guard<std::mutex> lock(g_swappy_mutex);
+    std::lock_guard<std::mutex> lock(swappy_mutex());
     if (!g_swappy_initialized || !g_swappy_enabled) {
         return false;
     }
@@ -129,7 +134,7 @@ bool amethyst_swappy_swap(EGLDisplay display, EGLSurface surface) {
 }
 
 void amethyst_swappy_destroy(void) {
-    std::lock_guard<std::mutex> lock(g_swappy_mutex);
+    std::lock_guard<std::mutex> lock(swappy_mutex());
     if (!g_swappy_initialized) {
         return;
     }
