@@ -282,8 +282,6 @@ object StsLaunchSpec {
                     appNativeLibraryDir = context.applicationInfo.nativeLibraryDir
                 )
         )
-        args.add("-Duser.home=${stsHome.absolutePath}")
-        args.add("-Duser.dir=${gameDir.absolutePath}")
         SteamEnvironmentSync.appendSteamJvmProperties(context, args)
         args.add("-Damethyst.expected_exit_marker=${RuntimePaths.expectedGameExitMarker(context).absolutePath}")
         args.add("-Damethyst.in_game_keyboard_request=${RuntimePaths.inGameKeyboardRequestFile(context).absolutePath}")
@@ -523,6 +521,20 @@ object StsLaunchSpec {
                 throw IOException("Apotheosis AI launch list is missing bridge mods: ${missingAiMods.joinToString()}")
             }
         }
+        // Keep the AI's pinned profile and ModTheSpire/CommunicationMod settings separate
+        // from the player's ordinary saves and home directory.
+        val launchUserHome = if (apotheosisIntegrationEnabled) {
+            RuntimePaths.apotheosisHome(context)
+        } else {
+            stsHome
+        }
+        val launchWorkingDirectory = if (apotheosisIntegrationEnabled) {
+            RuntimePaths.apotheosisGameDir(context)
+        } else {
+            gameDir
+        }
+        args.add("-Duser.home=${launchUserHome.absolutePath}")
+        args.add("-Duser.dir=${launchWorkingDirectory.absolutePath}")
         val launchVirtualSize = resolveLaunchVirtualSize(CallbackBridge.windowWidth, CallbackBridge.windowHeight) {
             // Headless/diagnostic entry without a published Surface. Normal games use the frozen size.
             val portrait = needsPortraitCanvas(launchMode, launchMods)
