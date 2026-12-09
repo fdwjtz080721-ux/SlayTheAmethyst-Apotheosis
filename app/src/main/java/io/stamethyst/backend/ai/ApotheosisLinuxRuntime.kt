@@ -95,19 +95,30 @@ internal object ApotheosisLinuxRuntime {
                 """
                 set -euo pipefail
                 export DEBIAN_FRONTEND=noninteractive
-                apt-get update
-                apt-get install -y --no-install-recommends python3-venv python3-pip ca-certificates libgomp1
-                python3 -m venv $GUEST_ROOT/venv
-                $GUEST_ROOT/venv/bin/python -m pip install --upgrade pip
-                $GUEST_ROOT/venv/bin/python -m pip install 'numpy>=2.0'
-                $GUEST_ROOT/venv/bin/python -m pip install 'torch==2.13.0+cpu' \
+                export PIP_CACHE_DIR=$GUEST_ROOT/pip-cache
+                mkdir -p "$PIP_CACHE_DIR"
+                echo APOTHEOSIS_STAGE:apt-update
+                apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
+                echo APOTHEOSIS_STAGE:apt-install
+                apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y --no-install-recommends python3-venv python3-pip ca-certificates libgomp1
+                echo APOTHEOSIS_STAGE:venv
+                if [ ! -x $GUEST_ROOT/venv/bin/python ]; then python3 -m venv $GUEST_ROOT/venv; fi
+                echo APOTHEOSIS_STAGE:pip-upgrade
+                $GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 --upgrade pip
+                echo APOTHEOSIS_STAGE:numpy
+                $GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'numpy>=2.0'
+                echo APOTHEOSIS_STAGE:torch
+                $GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'torch==2.13.0+cpu' \
                   --index-url https://download.pytorch.org/whl/cpu \
                   --extra-index-url https://pypi.org/simple
-                $GUEST_ROOT/venv/bin/python -m pip install --no-deps $GUEST_ROOT/$ENGINE_WHEEL_NAME
+                echo APOTHEOSIS_STAGE:engine
+                $GUEST_ROOT/venv/bin/python -m pip install --no-deps --retries 3 --timeout 30 $GUEST_ROOT/$ENGINE_WHEEL_NAME
+                echo APOTHEOSIS_STAGE:cleanup
                 apt-get clean
                 rm -rf /var/lib/apt/lists/*
                 """.trimIndent(),
-                COMMAND_TIMEOUT_MS
+                COMMAND_TIMEOUT_MS,
+                progressCallback
             )
             progressCallback?.onProgress(99, "Checking full-search models and runtime")
             validateFullSearchRuntime(appContext, paths)
@@ -356,7 +367,8 @@ internal object ApotheosisLinuxRuntime {
         context: Context,
         paths: Paths,
         script: String,
-        timeoutMs: Long
+        timeoutMs: Long,
+        progressCallback: StartupProgressCallback? = null
     ): String {
         return runPrCli(
             context,
@@ -366,7 +378,8 @@ internal object ApotheosisLinuxRuntime {
                 "--custom-bind", "${paths.data.absolutePath}:$GUEST_ROOT",
                 "--", "/bin/bash", "-lc", script
             ),
-            timeoutMs
+            timeoutMs,
+            progressCallback
         )
     }
 
@@ -374,7 +387,8 @@ internal object ApotheosisLinuxRuntime {
         context: Context,
         paths: Paths,
         args: List<String>,
-        timeoutMs: Long
+        timeoutMs: Long,
+        progressCallback: StartupProgressCallback? = null
     ): String {
         val executable = File(context.applicationInfo.nativeLibraryDir, "libpr-cli.so")
         val command = listOf(executable.absolutePath) + args
@@ -406,7 +420,20 @@ internal object ApotheosisLinuxRuntime {
         }
         val reader = Thread {
             process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { line -> output.append(line).append('\n') }
+                lines.forEach { line ->
+                    synchronized(output) { output.append(line).append('\n') }
+                    runCatching { logFile.appendText(line + "\\n") }
+                    when (line.trim()) {
+                        "APOTHEOSIS_STAGE:apt-update" -> progressCallback?.onProgress(97, "正在更新 Debian 软件源…")
+                        "APOTHEOSIS_STAGE:apt-install" -> progressCallback?.onProgress(97, "正在安装 Python 系统组件…")
+                        "APOTHEOSIS_STAGE:venv" -> progressCallback?.onProgress(97, "正在创建 Python 环境…")
+                        "APOTHEOSIS_STAGE:pip-upgrade" -> progressCallback?.onProgress(98, "正在准备 Python 包管理器…")
+                        "APOTHEOSIS_STAGE:numpy" -> progressCallback?.onProgress(98, "正在安装 NumPy…")
+                        "APOTHEOSIS_STAGE:torch" -> progressCallback?.onProgress(98, "正在下载并安装 PyTorch CPU（完整搜索必需）…")
+                        "APOTHEOSIS_STAGE:engine" -> progressCallback?.onProgress(98, "正在安装 Apotheosis 搜索引擎…")
+                        "APOTHEOSIS_STAGE:cleanup" -> progressCallback?.onProgress(99, "正在整理运行环境…")
+                    }
+                }
             }
         }.apply {
             name = "Apotheosis-PRoot-output"
@@ -425,12 +452,10 @@ internal object ApotheosisLinuxRuntime {
             process.destroyForcibly()
             process.waitFor()
             reader.join(5_000)
-            logFile.appendText(output.toString())
-            throw IOException("PRoot command timed out; see ${logFile.absolutePath}")
+            throw IOException("PRoot command timed out after ${timeoutMs / 60_000} minutes; live log: ${logFile.absolutePath}")
         }
         reader.join(10_000)
-        val text = output.toString()
-        logFile.appendText(text)
+        val text = synchronized(output) { output.toString() }
         val exitCode = process.exitValue()
         MemoryDiagnosticsLogger.logEvent(
             context,
