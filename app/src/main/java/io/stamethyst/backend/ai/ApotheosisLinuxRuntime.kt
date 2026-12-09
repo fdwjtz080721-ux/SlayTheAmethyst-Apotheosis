@@ -100,24 +100,24 @@ internal object ApotheosisLinuxRuntime {
                 """
                 set -euo pipefail
                 export DEBIAN_FRONTEND=noninteractive
-                export PIP_CACHE_DIR=$GUEST_ROOT/pip-cache
-                mkdir -p "${'"
+                export PIP_CACHE_DIR=${'$'}GUEST_ROOT/pip-cache
+                mkdir -p "${'$'}PIP_CACHE_DIR"
                 echo APOTHEOSIS_STAGE:apt-update
                 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
                 echo APOTHEOSIS_STAGE:apt-install
                 apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2 install -y --no-install-recommends python3-venv python3-pip ca-certificates libgomp1
                 echo APOTHEOSIS_STAGE:venv
-                if [ ! -x $GUEST_ROOT/venv/bin/python ]; then python3 -m venv $GUEST_ROOT/venv; fi
+                if [ ! -x ${'$'}GUEST_ROOT/venv/bin/python ]; then python3 -m venv ${'$'}GUEST_ROOT/venv; fi
                 echo APOTHEOSIS_STAGE:pip-upgrade
-                $GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 --upgrade pip
+                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 --upgrade pip
                 echo APOTHEOSIS_STAGE:numpy
-                $GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'numpy>=2.0'
+                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'numpy>=2.0'
                 echo APOTHEOSIS_STAGE:torch
-                $GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'torch==2.13.0+cpu' \
+                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --retries 3 --timeout 30 'torch==2.13.0+cpu' \
                   --index-url https://download.pytorch.org/whl/cpu \
                   --extra-index-url https://pypi.org/simple
                 echo APOTHEOSIS_STAGE:engine
-                $GUEST_ROOT/venv/bin/python -m pip install --no-deps --retries 3 --timeout 30 $GUEST_ROOT/$ENGINE_WHEEL_NAME
+                ${'$'}GUEST_ROOT/venv/bin/python -m pip install --no-deps --retries 3 --timeout 30 ${'$'}GUEST_ROOT/${'$'}ENGINE_WHEEL_NAME
                 echo APOTHEOSIS_STAGE:cleanup
                 apt-get clean
                 rm -rf /var/lib/apt/lists/*
