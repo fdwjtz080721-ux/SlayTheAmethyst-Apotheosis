@@ -184,13 +184,22 @@ object ProcessExitInfoCapture {
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun readLatestPackageNativeCrashTraceApi30(context: Context): String? {
-        val latest = resolveLatestExitInfo(
+        val belongsToPackage: (String, String) -> Boolean = { processName, _ ->
+            processName == context.packageName || processName.startsWith(context.packageName + ":")
+        }
+        // Prefer an actual native crash; a FORTIFY abort may be reported as SIGNALED
+        // on some Android builds, so use that only as a fallback.
+        val nativeCrash = resolveLatestExitInfo(
             context = context,
             launchedAfterTimestampMs = 0L,
             matcher = { it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE },
-            processNameMatcher = { processName, gameProcessName ->
-                processName == context.packageName || processName == gameProcessName
-            }
+            processNameMatcher = belongsToPackage
+        )
+        val latest = nativeCrash ?: resolveLatestExitInfo(
+            context = context,
+            launchedAfterTimestampMs = 0L,
+            matcher = { it.reason == ApplicationExitInfo.REASON_SIGNALED },
+            processNameMatcher = belongsToPackage
         ) ?: return null
         return readTraceText(latest)
     }
