@@ -1,0 +1,51 @@
+name: Apotheosis Android native compatibility
+
+on:
+  push:
+    branches:
+      - feature/apotheosis-greedy-android
+    paths:
+      - ".github/workflows/apotheosis-android-native-check.yml"
+      - "docs/apotheosis/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apotheosis-android-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-arm64-check:
+    name: Check Apotheosis simulator for Android arm64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout launcher
+        uses: actions/checkout@v5
+
+      - name: Checkout pinned Apotheosis source
+        uses: actions/checkout@v5
+        with:
+          repository: StS-Apotheosis/Apotheosis
+          ref: v1.3.0
+          path: third_party/Apotheosis
+
+      - name: Install Rust and Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            third_party/Apotheosis -> target
+
+      - name: Verify host simulator crates
+        working-directory: third_party/Apotheosis
+        run: cargo test --locked -p sts-engine -p sts-env
+
+      - name: Check simulator crates for Android arm64
+        working-directory: third_party/Apotheosis
+        run: cargo check --locked -p sts-engine -p sts-env --target aarch64-linux-android
