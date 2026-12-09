@@ -211,7 +211,7 @@ object ProcessExitInfoCapture {
             latest.description?.takeIf { it.isNotBlank() }?.let {
                 append(" description=").append(it)
             }
-            append("\\n\\n").append(trace)
+            append("\n\n").append(trace)
         }
     }
 
