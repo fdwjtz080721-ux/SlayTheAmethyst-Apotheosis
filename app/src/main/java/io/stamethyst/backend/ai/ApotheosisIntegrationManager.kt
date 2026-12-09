@@ -167,13 +167,6 @@ internal object ApotheosisIntegrationManager {
         if (!File(modelDirectory, "agent.json").isFile || !File(modelDirectory, "agent.npz").isFile) {
             throw IOException("Apotheosis default model is incomplete: $modelDirectory")
         }
-        val torchDirectory = File(paths.data, "models/torch")
-        for (name in listOf("pi3c10.pt", "Wp3c10.pt", "vp_c10.pt", "recipe_full.json")) {
-            if (!File(torchDirectory, name).isFile) {
-                throw IOException("Apotheosis full-search asset is missing: ${File(torchDirectory, name)}")
-            }
-        }
-
         val job = JSONObject()
             .put("mode", "shadow")
             .put("seed", seed)
@@ -182,18 +175,7 @@ internal object ApotheosisIntegrationManager {
             .put("policy", "net")
             .put("policy_seed", 0)
             .put("model", paths.guestPath(modelDirectory))
-            .put("search", "full")
-            .put("search_ckpt", paths.guestPath(File(torchDirectory, "pi3c10.pt")))
-            .put("search_recipe", paths.guestPath(File(torchDirectory, "recipe_full.json")))
-            .put("search_device", "cpu")
-            .put("search_seed", 0)
-            .put(
-                "search_nets",
-                JSONObject()
-                    .put("combat_v_net", paths.guestPath(File(torchDirectory, "vp_c10.pt")))
-                    .put("combat_w_net", paths.guestPath(File(torchDirectory, "Wp3c10.pt")))
-                    .put("macro_w_net", paths.guestPath(File(torchDirectory, "Wp3c10.pt")))
-            )
+            .put("search", "off")
             .put("search_trace", paths.guestPath(File(runDirectory, "search_trace.ndjson")))
             .put("predict", false)
             .put("search_procs", 0)
