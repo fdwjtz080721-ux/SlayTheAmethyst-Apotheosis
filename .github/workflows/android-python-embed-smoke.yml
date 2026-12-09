@@ -14,6 +14,7 @@ on:
       - "app/src/main/jni/CMakeLists.txt"
       - "app/src/main/jni/apotheosis_python.c"
       - "app/src/main/jni/apotheosis_python_exec.c"
+      - "app/src/main/jni/sling_audio.cpp"
       - "tools/stage_apotheosis_native_extensions.py"
       - "tools/patch_apotheosis_zh.py"
       - "tools/patch_apotheosis_search.py"
