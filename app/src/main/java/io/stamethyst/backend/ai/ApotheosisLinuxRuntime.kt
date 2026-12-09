@@ -131,7 +131,7 @@ internal object ApotheosisLinuxRuntime {
     }
 
     fun validate(context: Context, paths: Paths) {
-        validateFullSearchRuntime(context.applicationContext, paths)
+        validateGreedyRuntime(context.applicationContext, paths)
     }
 
     fun agentCommand(context: Context, pythonHome: File, paths: Paths, jobFile: File): String {
@@ -258,7 +258,6 @@ internal object ApotheosisLinuxRuntime {
         if (!sourceModel.copyRecursively(targetModel, overwrite = true)) {
             throw IOException("Unable to stage the pi3c10 policy export")
         }
-        File(paths.data, "models/torch").mkdirs()
         File(paths.data, "runs").mkdirs()
     }
 
@@ -430,7 +429,6 @@ internal object ApotheosisLinuxRuntime {
                             "APOTHEOSIS_STAGE:venv" -> reportProgress(progressCallback, 97, "正在创建 Python 环境…")
                             "APOTHEOSIS_STAGE:pip-upgrade" -> reportProgress(progressCallback, 98, "正在准备 Python 包管理器…")
                             "APOTHEOSIS_STAGE:numpy" -> reportProgress(progressCallback, 98, "正在安装 NumPy…")
-                            "APOTHEOSIS_STAGE:torch" -> reportProgress(progressCallback, 98, "正在下载并安装 PyTorch CPU（完整搜索必需）…")
                             "APOTHEOSIS_STAGE:engine" -> reportProgress(progressCallback, 98, "正在安装 Apotheosis 搜索引擎…")
                             "APOTHEOSIS_STAGE:cleanup" -> reportProgress(progressCallback, 99, "正在整理运行环境…")
                         }
