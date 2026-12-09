@@ -172,6 +172,16 @@ object RuntimePaths {
     fun gameDir(context: Context): File =
         File(File(steamAppsDir(context), STEAM_COMMON_DIR_NAME), STEAM_GAME_DIR_NAME)
 
+    /** Private working directory for Apotheosis; never shares the player's preferences or run saves. */
+    @JvmStatic
+    fun apotheosisGameDir(context: Context): File =
+        File(stsRoot(context), "apotheosis/bridge-game")
+
+    /** ModTheSpire and CommunicationMod configuration isolated with the AI game directory. */
+    @JvmStatic
+    fun apotheosisHome(context: Context): File =
+        File(apotheosisGameDir(context), "home")
+
     @JvmStatic
     fun steamAppIdFile(context: Context): File = File(gameDir(context), "steam_appid.txt")
 
