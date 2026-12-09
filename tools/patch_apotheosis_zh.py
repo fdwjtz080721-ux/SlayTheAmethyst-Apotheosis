@@ -293,3 +293,5 @@ if len(sys.argv) != 4:
 patch_jar(Path(sys.argv[1]), bridge=True)
 patch_jar(Path(sys.argv[2]), bridge=False)
 patch_python_package(Path(sys.argv[3]))
+
+# Keep this patcher syntax-checked before assembling the Android APK.
