@@ -262,7 +262,14 @@ struct Engine {
     }
     int remainingFade=0;
 };
-std::mutex control;
+// Keep the JNI registry lock alive until process death. A function-local static
+// std::mutex is destroyed during native-library teardown; WebView/AAudio threads
+// can still be unwinding JNI callbacks at that point on some Android builds.
+// The tiny process-lifetime allocation avoids locking a destroyed pthread mutex.
+std::mutex& controlMutex(){
+    static std::mutex* mutex = new std::mutex();
+    return *mutex;
+}
 std::unordered_map<jlong,std::unique_ptr<Engine>> engines;
 jlong nextId=1;
 Engine* get(jlong id){auto i=engines.find(id);return i==engines.end()?nullptr:i->second.get();}
@@ -270,14 +277,14 @@ Engine* get(jlong id){auto i=engines.find(id);return i==engines.end()?nullptr:i-
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeCreate(JNIEnv*,jobject){
-    std::lock_guard<std::mutex> lock(control);
+    std::lock_guard<std::mutex> lock(controlMutex());
     try{auto engine=std::make_unique<Engine>();if(!engine->open())return 0;
         const auto id=nextId++;engines.emplace(id,std::move(engine));return id;
     }catch(...){return 0;}
 }
 extern "C" JNIEXPORT jstring JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeInfo(JNIEnv* env,jobject,jlong id){
-    std::lock_guard<std::mutex> lock(control);const auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());const auto* e=get(id);
     if(!e)return env->NewStringUTF("{\"error\":\"no-stream\"}");
     char json[768];
     std::snprintf(json,sizeof(json),"{\"version\":1,\"backend\":\"native-aaudio\",\"session\":%lld,\"sampleRate\":%d,\"framesPerBurst\":%d,\"bufferFrames\":%d,\"capacityFrames\":%d,\"bufferDurationMs\":%.3f,\"performanceMode\":%d,\"sharingMode\":%d,\"streamState\":%d,\"error\":%d,\"failed\":%s,\"activeVoices\":%d,\"dropped\":%d,\"xruns\":%d,\"accepted\":%llu,\"renderedFrames\":%llu,\"gain\":%.3f,\"paused\":%s,\"musicSamples\":%zu}",
@@ -288,7 +295,7 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeInfo(JNIEnv* env,j
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeUpload(JNIEnv* env,jobject,jlong id,jint sample,jfloatArray pcm){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||e->committed||sample<0||sample>=kSamples||!pcm)return false;
     const int size=env->GetArrayLength(pcm);
     if(size<1||size>e->rate*2||!e->samples[sample].empty()||e->totalSamples+size>8388608)return false;
@@ -301,13 +308,13 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeUpload(JNIEnv* env
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeCommit(JNIEnv*,jobject,jlong id){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||e->committed||!e->totalSamples)return false;
     e->committed=true;return e->start();
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativePlay(JNIEnv* env,jobject,jlong id,jboolean ui,jboolean priority,jintArray ids,jfloatArray params){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||!e->committed||e->failed.load())return -1;
     if(e->muted.load()||!e->active)return 0;
     if(!ids||!params)return -2;
@@ -330,18 +337,18 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativePlay(JNIEnv* env,j
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeMute(JNIEnv*,jobject,jlong id,jboolean muted){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);if(!e||e->failed.load())return false;
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);if(!e||e->failed.load())return false;
     if(e->muted.exchange(muted)&&muted)return true;
     if(muted)e->generation.fetch_add(1);
     return true;
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeActive(JNIEnv*,jobject,jlong id,jboolean active){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);return e&&e->setActive(active);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);return e&&e->setActive(active);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeMaintain(JNIEnv*,jobject,jlong id){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||!e->committed||!e->active||e->failed.load())return;
     e->retained.erase(std::remove_if(e->retained.begin(),e->retained.end(),[](const auto& p){return p.use_count()==1;}),e->retained.end());
     const int xruns=AAudioStream_getXRunCount(e->stream);
@@ -361,12 +368,12 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeMaintain(JNIEnv*,j
 }
 extern "C" JNIEXPORT void JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeRelease(JNIEnv*,jobject,jlong id){
-    std::lock_guard<std::mutex> lock(control);engines.erase(id);
+    std::lock_guard<std::mutex> lock(controlMutex());engines.erase(id);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeState(JNIEnv*,jobject,jlong id,jfloat gain,jboolean muted,jboolean paused){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||e->failed.load()||!std::isfinite(gain)||gain<0||gain>1)return false;
     e->volume.store(gain);
     if(e->muted.exchange(muted)!=bool(muted)&&muted)e->generation.fetch_add(1);
@@ -375,7 +382,7 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeState(JNIEnv*,jobj
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeUploadMusic(JNIEnv* env,jobject,jlong id,jint sample,jfloatArray pcm){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||!e->committed||e->failed.load()||sample<0||!pcm)return false;
     const int n=env->GetArrayLength(pcm);
     if(n<1||n>2097152)return false;
@@ -397,7 +404,7 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeUploadMusic(JNIEnv
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativePlayMusic(JNIEnv*,jobject,jlong id,jint sample,jfloat delay,jfloat pan,jfloat volume,jint bus,jboolean wet){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||!e->committed||e->failed.load())return -1;
     auto it=e->musicSamples.find(sample);if(it==e->musicSamples.end())return -2;
     if(!std::isfinite(delay)||delay<0||delay>3||!std::isfinite(pan)||std::abs(pan)>1||!std::isfinite(volume)||volume<0||volume>1||bus<0||bus>=7)return -1;
@@ -410,7 +417,7 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativePlayMusic(JNIEnv*,
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeMusicState(JNIEnv* env,jobject,jlong id,jfloatArray levels,jfloat cutoff,jboolean stop){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||e->failed.load()||!levels||env->GetArrayLength(levels)!=7||!std::isfinite(cutoff)||cutoff<30||cutoff>22050)return false;
     float values[7];env->GetFloatArrayRegion(levels,0,7,values);if(env->ExceptionCheck())return false;
     for(float v:values)if(!std::isfinite(v)||v<0||v>2)return false;
@@ -420,7 +427,7 @@ Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeMusicState(JNIEnv*
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_stamethyst_backend_audio_SlingNativeAudioBridge_nativeMusicFade(JNIEnv*,jobject,jlong id,jfloat target,jfloat seconds){
-    std::lock_guard<std::mutex> lock(control);auto* e=get(id);
+    std::lock_guard<std::mutex> lock(controlMutex());auto* e=get(id);
     if(!e||e->failed.load()||!std::isfinite(target)||target<0||target>1||!std::isfinite(seconds)||seconds<0||seconds>10)return false;
     e->fadeTarget.store(target);e->fadeFrames.store(std::max(1,static_cast<int>(seconds*e->rate)));return true;
 }
