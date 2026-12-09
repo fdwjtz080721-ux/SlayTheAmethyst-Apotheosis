@@ -225,7 +225,11 @@ internal object ApotheosisLinuxRuntime {
     }
 
     private fun ensureDirectories(paths: Paths) {
-        for (directory in listOf(paths.root, paths.prefix, paths.home, paths.cache, paths.data)) {
+        // The bundled PRoot launcher also binds filesDir/cache internally.
+        // Android does not guarantee this directory exists, so create it
+        // before invoking libpr-cli.so.
+        val prootInternalCache = File(paths.root.parentFile, "cache")
+        for (directory in listOf(paths.root, paths.prefix, paths.home, paths.cache, paths.data, prootInternalCache)) {
             if (!directory.exists() && !directory.mkdirs()) {
                 throw IOException("Unable to create PRoot runtime directory: $directory")
             }
@@ -388,13 +392,16 @@ internal object ApotheosisLinuxRuntime {
         timeoutMs: Long,
         progressCallback: StartupProgressCallback? = null
     ): String {
+        // PRoot's login environment is not guaranteed to preserve host-side
+        // variables. Define the guest mount explicitly for every guest script.
+        val guestScript = "export GUEST_ROOT='$GUEST_ROOT'\\n" + script
         return runPrCli(
             context,
             paths,
             listOf(
                 "login", DISTRO, "--user", "root",
                 "--custom-bind", "${paths.data.absolutePath}:$GUEST_ROOT",
-                "--", "/bin/bash", "-lc", script
+                "--", "/bin/bash", "-lc", guestScript
             ),
             timeoutMs,
             progressCallback
