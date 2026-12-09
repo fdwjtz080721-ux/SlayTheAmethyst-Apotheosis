@@ -49,7 +49,7 @@ jobs:
   build-python-smoke-apk:
     name: Build APK with embedded CPython native runtime
     runs-on: ubuntu-24.04
-    needs: full-search-arm64
+    needs: linux-arm64-engine
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -330,8 +330,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  full-search-arm64:
-    name: Run original full-search decision on Linux ARM64
+  linux-arm64-engine:
+    name: Build upstream Linux ARM64 engine for Greedy AI
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
@@ -362,55 +362,6 @@ jobs:
       - name: Build the upstream Linux ARM64 engine wheel
         working-directory: apotheosis
         run: uv build --wheel engine --out-dir dist
-
-      - name: Install CPU-only PyTorch and the Linux ARM64 engine
-        working-directory: apotheosis
-        shell: bash
-        run: |
-          set -euo pipefail
-          uv venv .venv-torch --python 3.13
-          uv pip install --python .venv-torch/bin/python "numpy>=2.0"
-          uv pip install --python .venv-torch/bin/python \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
-            "torch==2.13.0+cpu"
-          uv pip install --python .venv-torch/bin/python --no-deps dist/self_sts_engine*.whl
-          .venv-torch/bin/python -c 'import torch; print("torch", torch.__version__, "cuda", torch.version.cuda); assert torch.version.cuda is None'
-
-      - name: Download and verify all three official search checkpoints
-        working-directory: apotheosis
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p models/torch
-          curl --fail --location --retry 4 --retry-delay 3 https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/pi3c10.pt --output models/torch/pi3c10.pt
-          curl --fail --location --retry 4 --retry-delay 3 https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/Wp3c10.pt --output models/torch/Wp3c10.pt
-          curl --fail --location --retry 4 --retry-delay 3 https://github.com/StS-Apotheosis/Apotheosis/releases/download/v1.3.0/vp_c10.pt --output models/torch/vp_c10.pt
-          cat > "$RUNNER_TEMP/checkpoints.sha256" <<'SHA'
-          3ec882117016018eeeeea115442a5a973cc969128d5da58ee1c38554b14220cc  models/torch/pi3c10.pt
-          81527fdc01a23480c0f49d832d6e9b870e46e714c98f35cd564d08b46bb6046b  models/torch/Wp3c10.pt
-          176592addd0844704785ee5c5240b7b5ddd4c0bc223c481c69760b1de214b310  models/torch/vp_c10.pt
-          SHA
-          sha256sum --check "$RUNNER_TEMP/checkpoints.sha256"
-          test -f models/torch/recipe_full.json
-
-      - name: Apply Android live combat-exit search patch
-        working-directory: apotheosis
-        run: python3 ../tools/patch_apotheosis_search.py python/sts_bridge/search_torch.py
-
-      - name: Execute macro and combat full-search decisions on ARM64 CPU
-        working-directory: apotheosis
-        env:
-          PYTHONPATH: ${{ github.workspace }}/apotheosis/python
-          OMP_NUM_THREADS: "2"
-          MKL_NUM_THREADS: "2"
-          OPENBLAS_NUM_THREADS: "2"
-        run: |
-          set -euo pipefail
-          mkdir -p tools
-          cp ../tools/probe_apotheosis_full_search.py tools/probe_apotheosis_full_search.py
-          .venv-torch/bin/python tools/probe_apotheosis_full_search.py
 
       - name: Upload Linux ARM64 engine wheel for Android PRoot
         uses: actions/upload-artifact@v4
