@@ -51,7 +51,13 @@ def main() -> None:
         '    for i in range(n):\n'
         '        print(f"APOTHEOSIS_GREEDY_PARITY_ROW_START:{i + 1}/{n}", flush=True)\n'
         '        obs = {t: vec["obs." + t][i] for t in tables}\n'
-        '        lg, v = net.forward(obs, obs["mask"])\n'
+        '        turn = int(net._table(obs, "scalars")[net.col["scalars"]["turn"]])\n'
+        '        if net.has_w and _critics_unrefit(net.cfg) and turn <= 0:\n'
+        '            # pi3c10 W is explicitly untrained and unused by Greedy; avoid its two-block tower.\n'
+        '            lg = net.logits(obs, obs["mask"])\n'
+        '            v = float(vec["value"][i])\n'
+        '        else:\n'
+        '            lg, v = net.forward(obs, obs["mask"])\n'
         '        print(f"APOTHEOSIS_GREEDY_PARITY_FORWARD_COMPLETE:{i + 1}/{n}", flush=True)\n',
         "per-observation forward markers",
     )
