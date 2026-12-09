@@ -66,7 +66,27 @@ struct Engine {
     size_t totalSamples=0;
     float gain=0,gainStep=0;
 
-    ~Engine(){ if(stream){AAudioStream_requestStop(stream);AAudioStream_close(stream);} }
+    ~Engine(){
+        if(!stream)return;
+
+        // AAudioStream_requestStop() is asynchronous. Do not destroy the Engine
+        // (which is also the callback userData) until the stream has left its
+        // active state. Closing immediately after requestStop can race the
+        // final data/error callback on some vendor audio implementations.
+        const auto stopResult=AAudioStream_requestStop(stream);
+        if(stopResult==AAUDIO_OK){
+            auto state=AAudioStream_getState(stream);
+            for(int attempt=0;attempt<50&&state!=AAUDIO_STREAM_STATE_STOPPED&&
+                state!=AAUDIO_STREAM_STATE_DISCONNECTED;++attempt){
+                aaudio_stream_state_t next=state;
+                const auto waitResult=AAudioStream_waitForStateChange(stream,state,&next,20000000);
+                if(waitResult!=AAUDIO_OK)break;
+                state=next;
+            }
+        }
+        AAudioStream_close(stream);
+        stream=nullptr;
+    }
     static void onError(AAudioStream*,void* data,aaudio_result_t code){
         auto* e=static_cast<Engine*>(data);
         e->error.store(code);e->failed.store(true);
