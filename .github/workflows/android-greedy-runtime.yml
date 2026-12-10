@@ -1,0 +1,176 @@
+name: Build Apotheosis Greedy Android ARM64 Runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - apotheosis-integration
+    paths:
+      - ".github/workflows/android-greedy-runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-greedy-runtime:
+    name: Build original Greedy runtime (CPython + NumPy + Rust engine + model)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Android launcher integration
+        uses: actions/checkout@v4
+
+      - name: Checkout Apotheosis v1.3.0
+        uses: actions/checkout@v4
+        with:
+          repository: StS-Apotheosis/Apotheosis
+          ref: v1.3.0
+          path: apotheosis
+
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: true
+
+      - name: Install Rust toolchain and Android target
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Download Android CPython 3.14
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/python-android"
+          curl -L --fail --retry 3 \
+            https://www.python.org/ftp/python/3.14.10/python-3.14.10-aarch64-linux-android.tar.gz \
+            -o "$RUNNER_TEMP/python-android.tar.gz"
+          tar -xzf "$RUNNER_TEMP/python-android.tar.gz" -C "$RUNNER_TEMP/python-android"
+          LIBPYTHON="$(find "$RUNNER_TEMP/python-android" -type f -name 'libpython3.14.so' -print -quit)"
+          test -n "$LIBPYTHON" && test -f "$LIBPYTHON"
+          PYTHON_STDLIB="$(find "$RUNNER_TEMP/python-android" -type d -path '*/python3.14' -print -quit)"
+          test -n "$PYTHON_STDLIB" && test -d "$PYTHON_STDLIB"
+          echo "PYTHON_ANDROID_ROOT=$RUNNER_TEMP/python-android" >> "$GITHUB_ENV"
+          echo "PYTHON_ANDROID_LIB_DIR=$(dirname "$LIBPYTHON")" >> "$GITHUB_ENV"
+          echo "PYTHON_ANDROID_STDLIB=$PYTHON_STDLIB" >> "$GITHUB_ENV"
+          find "$RUNNER_TEMP/python-android" -type f \( -name '_sysconfigdata*.py' -o -name 'build-details.json' \) \
+            -exec cp -f {} "$(dirname "$LIBPYTHON")/" \;
+          echo "CPython library: $LIBPYTHON"
+          echo "CPython stdlib: $PYTHON_STDLIB"
+
+      - name: Build NumPy 2.4.2 for Android ARM64
+        uses: actions/checkout@v4
+        with:
+          repository: numpy/numpy
+          ref: v2.4.2
+          path: numpy
+
+      - name: Prepare NumPy Android build
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C numpy submodule update --init --recursive
+          sed -i 's/"cpython-freethreading", //' numpy/pyproject.toml
+          sed -i "s/meson.get_external_property('longdouble_format', 'UNKNOWN')/meson.get_external_property('longdouble_format', 'IEEE_QUAD_LE')/" numpy/numpy/_core/meson.build
+
+      - name: Build Android NumPy wheel
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_BEFORE_BUILD_ANDROID: "bash numpy/tools/wheels/cibw_before_build.sh numpy"
+          CIBW_CONFIG_SETTINGS_ANDROID: "setup-args=-Dallow-noblas=true setup-args=-Duse-ilp64=false"
+          CIBW_BUILD: "cp314-android_arm64_v8a"
+          INSTALL_OPENBLAS: "false"
+        with:
+          package-dir: ./numpy
+          output-dir: ./wheelhouse
+          only: cp314-android_arm64_v8a
+
+      - name: Cross-compile the original Apotheosis Rust engine
+        working-directory: apotheosis
+        shell: bash
+        env:
+          PYO3_CROSS: "1"
+          PYO3_CROSS_PYTHON_VERSION: "3.14"
+        run: |
+          set -euo pipefail
+          sed -i 's/pyo3 = { version = "0.29"/pyo3 = { version = "0.30.1"/' Cargo.toml
+          sed -i 's/numpy = "0.29"/numpy = "0.30"/' Cargo.toml
+          sed -i 's/pyo3-build-config = "0.29"/pyo3-build-config = "0.30.1"/' crates/sts-py/Cargo.toml
+          cargo update -p numpy --precise 0.30.0
+          cargo update -p pyo3 --precise 0.30.1
+          cargo update -p pyo3-build-config --precise 0.30.1
+          sed -i 's/raw\.flags/raw.fields.flags/g; s/raw\.data/raw.fields.data/g' crates/sts-py/src/lib.rs
+          LIB_DIR="$PYTHON_ANDROID_LIB_DIR"
+          test -f "$LIB_DIR/libpython3.14.so"
+          PYO3_CROSS_LIB_DIR="$LIB_DIR" \
+          PYO3_CROSS_PYTHON_VERSION=3.14 \
+            cargo ndk --platform 26 --target aarch64-linux-android build --release \
+              --manifest-path crates/sts-py/Cargo.toml
+          test -f target/aarch64-linux-android/release/lib_native.so
+
+      - name: Assemble and verify Greedy-only runtime bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/apotheosis-greedy-runtime"
+          mkdir -p "$OUT/python" "$OUT/python/site-packages" "$OUT/models/pi3c10" "$OUT/mod"
+          cp -a "$PYTHON_ANDROID_ROOT/." "$OUT/python/"
+          SITE="$OUT/python/site-packages"
+          unzip -q "$(find wheelhouse -maxdepth 1 -name '*.whl' -print -quit)" -d "$SITE"
+          test -d "$SITE/numpy"
+          cp -a apotheosis/engine/python/sts_env "$SITE/"
+          cp apotheosis/target/aarch64-linux-android/release/lib_native.so "$SITE/sts_env/_native.so"
+          cp -a apotheosis/python/sts_bridge "$SITE/"
+          cp -a apotheosis/python/sts_train "$SITE/"
+          cp apotheosis/models/pi3c10/agent.json apotheosis/models/pi3c10/agent.npz "$OUT/models/pi3c10/"
+          cp apotheosis/mod/SelfStsBridge.jar apotheosis/mod/SelfStsLaunch.jar "$OUT/mod/"
+          python - <<'PY'
+          import json, pathlib, zipfile
+          root = pathlib.Path("$OUT")
+          meta = json.loads((root / "models/pi3c10/agent.json").read_text())
+          model = root / "models/pi3c10/agent.npz"
+          assert model.is_file() and model.stat().st_size > 0
+          with zipfile.ZipFile(model) as archive:
+              assert archive.testzip() is None
+          assert (root / "python/site-packages/sts_env/_native.so").is_file()
+          assert (root / "python/site-packages/numpy").is_dir()
+          assert (root / "python/site-packages/sts_bridge/agent.py").is_file()
+          assert (root / "mod/SelfStsBridge.jar").is_file()
+          assert (root / "mod/SelfStsLaunch.jar").is_file()
+          assert meta["model"]["kind"] == "transformer"
+          manifest = {
+              "source": "StS-Apotheosis/Apotheosis@v1.3.0",
+              "mode": "greedy",
+              "search": "off",
+              "model": "models/pi3c10",
+              "python": "3.14",
+              "numpy": "2.4.2",
+              "engine": "self-sts-engine 1.3.0 Android ARM64",
+              "pytorch": False,
+              "full_search_checkpoints": False
+          }
+          (root / "GREEDY_ONLY.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+          cat > "$OUT/README-GREEDY-ONLY.txt" <<'EOF'
+          Apotheosis v1.3.0 Android ARM64 runtime payload.
+          This payload contains the original pi3c10 NumPy policy model and the original bridge modules.
+          The launcher must invoke the agent with an explicit --search off setting.
+          PyTorch and models/torch are intentionally not included.
+          This is a runtime payload; it is not independently installable as an Android app.
+          EOF
+          mkdir -p dist
+          (cd "$OUT" && zip -qr "$GITHUB_WORKSPACE/dist/apotheosis-greedy-android-arm64.zip" .)
+          unzip -t dist/apotheosis-greedy-android-arm64.zip
+          ls -lh dist/apotheosis-greedy-android-arm64.zip
+
+      - name: Upload Greedy runtime bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: apotheosis-greedy-android-arm64
+          path: dist/apotheosis-greedy-android-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
