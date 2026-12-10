@@ -116,5 +116,11 @@ int main(int argc, char **argv) {
     fflush(stderr);
     PyConfig_Clear(&config);
     PyMem_RawFree(python_argv);
-    return Py_RunMain();
+
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-start\\n");
+    fflush(stderr);
+    const int run_main_status = Py_RunMain();
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-returned exit=%d\\n", run_main_status);
+    fflush(stderr);
+    return run_main_status;
 }
