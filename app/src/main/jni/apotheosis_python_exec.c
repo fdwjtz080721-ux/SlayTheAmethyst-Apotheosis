@@ -1,3 +1,4 @@
+/* Keep the embedded CPython runtime process-owned; avoid locale teardown on Android. */
 #include <Python.h>
 
 #include <stdint.h>
