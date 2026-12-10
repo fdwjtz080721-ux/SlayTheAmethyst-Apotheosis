@@ -134,8 +134,6 @@ int main(int argc, char **argv) {
     config.user_site_directory = 0;
     config.install_signal_handlers = 0;
     config.write_bytecode = 0;
-    config.configure_locale = 0;
-    config.utf8_mode = 1;
 
     PyStatus status = PyConfig_SetString(&config, &config.program_name, L"apotheosis-python");
     if (!PyStatus_Exception(status)) {
