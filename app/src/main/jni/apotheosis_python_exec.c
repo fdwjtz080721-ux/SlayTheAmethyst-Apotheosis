@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
 
     const char *home = argv[2];
     const int python_argc = argc - 2;
-    wchar_t **python_argv = PyMem_RawCalloc((size_t)python_argc, sizeof(wchar_t *));
+    wchar_t **python_argv = PyMem_RawCalloc((size_t)python_argc + 1, sizeof(wchar_t *));
     if (python_argv == NULL) {
         fprintf(stderr, "could not allocate CPython argv\n");
         return 2;
