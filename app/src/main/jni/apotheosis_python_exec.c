@@ -12,7 +12,7 @@
  *   libapotheosis_python_exec.so --python-home DIR -m sts_bridge.agent JOB
  */
 int main(int argc, char **argv) {
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:main-entered argc=%d\\n", argc);
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:main-entered argc=%d\n", argc);
     fflush(stderr);
     if (argc < 4 || strcmp(argv[1], "--python-home") != 0) {
         fprintf(stderr, "usage: %s --python-home DIR PYTHON_ARGS...\n", argv[0]);
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
 
     PyConfig config;
     PyConfig_InitPythonConfig(&config);
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:config-created\\n");
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:config-created\n");
     fflush(stderr);
     config.use_environment = 0;
     config.user_site_directory = 0;
@@ -88,37 +88,32 @@ int main(int argc, char **argv) {
     }
 
     if (!PyStatus_Exception(status)) {
-        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-start\\n");
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-start\n");
         fflush(stderr);
         status = Py_InitializeFromConfig(&config);
-        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-returned exception=%d exit=%d func=%s error=%s\\n",
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-returned exception=%d exit=%d func=%s error=%s\n",
                 PyStatus_Exception(status) ? 1 : 0,
                 PyStatus_IsExit(status) ? status.exitcode : -1,
                 status.func != NULL ? status.func : "(none)",
                 status.err_msg != NULL ? status.err_msg : "(none)");
         fflush(stderr);
     } else {
-        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:pre-initialize-config-failed func=%s error=%s\\n",
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:pre-initialize-config-failed func=%s error=%s\n",
                 status.func != NULL ? status.func : "(none)",
                 status.err_msg != NULL ? status.err_msg : "(none)");
         fflush(stderr);
     }
 
     if (PyStatus_Exception(status)) {
-        fprintf(stderr, "CPython initialization failed: %s\\n",
+        fprintf(stderr, "CPython initialization failed: %s\n",
                 status.err_msg != NULL ? status.err_msg : "unknown error");
         fflush(stderr);
         PyConfig_Clear(&config);
         PyMem_RawFree(python_argv);
         return PyStatus_IsExit(status) ? status.exitcode : 1;
     }
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-complete\\n");
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-complete\n");
     fflush(stderr);
-    PyConfig_Clear(&config);
-        PyMem_RawFree(python_argv);
-        return 1;
-    }
-
     PyConfig_Clear(&config);
     PyMem_RawFree(python_argv);
     return Py_RunMain();
