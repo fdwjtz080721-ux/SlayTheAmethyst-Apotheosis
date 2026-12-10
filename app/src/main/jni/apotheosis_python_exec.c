@@ -15,8 +15,8 @@
  * byte<->wide argv helpers on every device. In particular, PyConfig_SetBytesArgv
  * and PyConfig_SetBytesString can reach Py_EncodeLocale before the interpreter
  * is initialized (observed as a SIGSEGV in libpython3.14.so on Android 16).
- * All paths and arguments used by this launcher are ASCII Android paths or
- * ASCII protocol options, so convert them explicitly and use the wide APIs.
+ * Use explicit wide strings, UTF-8 mode, and an explicit module path before
+ * PyConfig_Read so CPython never needs locale-based path discovery.
  */
 
 static wchar_t *ascii_to_wide(const char *value) {
@@ -51,6 +51,39 @@ static void free_wide_argv(wchar_t **argv, int argc) {
         PyMem_RawFree(argv[i]);
     }
     PyMem_RawFree(argv);
+}
+
+static PyStatus append_module_paths(PyConfig *config, const char *home) {
+    const char *suffixes[] = {
+        "/lib/python3.14",
+        "/lib/python3.14/lib-dynload",
+        "/site-packages"
+    };
+    const size_t home_len = strlen(home);
+    for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); ++i) {
+        const size_t suffix_len = strlen(suffixes[i]);
+        if (home_len > SIZE_MAX - suffix_len - 1) {
+            return PyStatus_NoMemory();
+        }
+        char *path = PyMem_RawMalloc(home_len + suffix_len + 1);
+        if (path == NULL) {
+            return PyStatus_NoMemory();
+        }
+        memcpy(path, home, home_len);
+        memcpy(path + home_len, suffixes[i], suffix_len + 1);
+        wchar_t *wide_path = ascii_to_wide(path);
+        PyMem_RawFree(path);
+        if (wide_path == NULL) {
+            return PyStatus_Error("could not convert CPython module search path");
+        }
+        PyStatus status = PyWideStringList_Append(&config->module_search_paths, wide_path);
+        PyMem_RawFree(wide_path);
+        if (PyStatus_Exception(status)) {
+            return status;
+        }
+    }
+    config->module_search_paths_set = 1;
+    return PyStatus_Ok();
 }
 
 int main(int argc, char **argv) {
@@ -101,6 +134,8 @@ int main(int argc, char **argv) {
     config.user_site_directory = 0;
     config.install_signal_handlers = 0;
     config.write_bytecode = 0;
+    config.configure_locale = 0;
+    config.utf8_mode = 1;
 
     PyStatus status = PyConfig_SetString(&config, &config.program_name, L"apotheosis-python");
     if (!PyStatus_Exception(status)) {
@@ -119,6 +154,13 @@ int main(int argc, char **argv) {
     if (!PyStatus_Exception(status)) {
         fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:wide-configured\n");
         fflush(stderr);
+        status = append_module_paths(&config, home);
+    }
+    if (!PyStatus_Exception(status)) {
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:module-paths-configured\n");
+        fflush(stderr);
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:config-read-start\n");
+        fflush(stderr);
         status = PyConfig_Read(&config);
     }
     if (!PyStatus_Exception(status)) {
@@ -131,49 +173,11 @@ int main(int argc, char **argv) {
         fflush(stderr);
         fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:config-read-complete\n");
         fflush(stderr);
-    }
-    if (!PyStatus_Exception(status)) {
-        /*
-         * Setting module_search_paths_set disables CPython's automatic path
-         * calculation. Supply the standard library, native extension modules,
-         * and third-party site-packages explicitly, without locale conversion.
-         */
-        const char *suffixes[] = {
-            "/lib/python3.14",
-            "/lib/python3.14/lib-dynload",
-            "/site-packages"
-        };
-        for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); ++i) {
-            const size_t home_len = strlen(home);
-            const size_t suffix_len = strlen(suffixes[i]);
-            if (home_len > SIZE_MAX - suffix_len - 1) {
-                status = PyStatus_NoMemory();
-                break;
-            }
-            char *path = PyMem_RawMalloc(home_len + suffix_len + 1);
-            if (path == NULL) {
-                status = PyStatus_NoMemory();
-                break;
-            }
-            memcpy(path, home, home_len);
-            memcpy(path + home_len, suffixes[i], suffix_len + 1);
-            wchar_t *wide_path = ascii_to_wide(path);
-            PyMem_RawFree(path);
-            if (wide_path == NULL) {
-                status = PyStatus_Error("could not convert CPython module search path");
-                break;
-            }
-            status = PyWideStringList_Append(&config.module_search_paths, wide_path);
-            PyMem_RawFree(wide_path);
-            if (PyStatus_Exception(status)) {
-                break;
-            }
-        }
-        if (!PyStatus_Exception(status)) {
-            config.module_search_paths_set = 1;
-            fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:module-paths-configured\n");
-            fflush(stderr);
-        }
+    } else {
+        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:pre-initialize-config-failed func=%s error=%s\n",
+                status.func != NULL ? status.func : "(none)",
+                status.err_msg != NULL ? status.err_msg : "(none)");
+        fflush(stderr);
     }
 
     if (!PyStatus_Exception(status)) {
@@ -183,11 +187,6 @@ int main(int argc, char **argv) {
         fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-returned exception=%d exit=%d func=%s error=%s\n",
                 PyStatus_Exception(status) ? 1 : 0,
                 PyStatus_IsExit(status) ? status.exitcode : -1,
-                status.func != NULL ? status.func : "(none)",
-                status.err_msg != NULL ? status.err_msg : "(none)");
-        fflush(stderr);
-    } else {
-        fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:pre-initialize-config-failed func=%s error=%s\n",
                 status.func != NULL ? status.func : "(none)",
                 status.err_msg != NULL ? status.err_msg : "(none)");
         fflush(stderr);
