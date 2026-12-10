@@ -201,12 +201,57 @@ int main(int argc, char **argv) {
     }
     fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:initialize-complete\n");
     fflush(stderr);
-    PyConfig_Clear(&config);
 
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-start\n");
+    /*
+     * Do not call Py_RunMain(): it finalizes CPython on return. On Android 16
+     * the finalization path reaches Py_EncodeLocale and can SIGSEGV after the
+     * Greedy smoke task has already completed. This executable is a short-lived
+     * child process, so leave interpreter finalization to process teardown.
+     */
+    int run_status = 0;
+    if (config.run_command != NULL) {
+        PyObject *command = PyUnicode_FromWideChar(config.run_command, -1);
+        const char *command_utf8 = command != NULL ? PyUnicode_AsUTF8(command) : NULL;
+        if (command_utf8 == NULL || PyRun_SimpleString(command_utf8) != 0) {
+            if (PyErr_Occurred()) PyErr_Print();
+            run_status = 1;
+        }
+        Py_XDECREF(command);
+    } else if (config.run_module != NULL) {
+        PyObject *module_name = PyUnicode_FromWideChar(config.run_module, -1);
+        PyObject *runpy = PyImport_ImportModule("runpy");
+        PyObject *result = NULL;
+        if (module_name != NULL && runpy != NULL) {
+            result = PyObject_CallMethod(runpy, "_run_module_as_main", "OO", module_name, Py_True);
+        }
+        if (result == NULL) {
+            if (PyErr_Occurred()) PyErr_Print();
+            run_status = 1;
+        }
+        Py_XDECREF(result);
+        Py_XDECREF(runpy);
+        Py_XDECREF(module_name);
+    } else if (config.run_filename != NULL) {
+        PyObject *filename = PyUnicode_FromWideChar(config.run_filename, -1);
+        const char *filename_utf8 = filename != NULL ? PyUnicode_AsUTF8(filename) : NULL;
+        FILE *script = filename_utf8 != NULL ? fopen(filename_utf8, "rb") : NULL;
+        if (script == NULL) {
+            if (PyErr_Occurred()) PyErr_Print();
+            fprintf(stderr, "could not open Python script file\n");
+            run_status = 2;
+        } else if (PyRun_SimpleFileExFlags(script, filename_utf8, 1, NULL) != 0) {
+            if (PyErr_Occurred()) PyErr_Print();
+            run_status = 1;
+        }
+        Py_XDECREF(filename);
+    } else {
+        run_status = PyRun_InteractiveLoop(stdin, "<stdin>");
+    }
+
+    fflush(stdout);
     fflush(stderr);
-    const int run_main_status = Py_RunMain();
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-returned exit=%d\n", run_main_status);
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:task-complete exit=%d finalization=skipped\n", run_status);
     fflush(stderr);
-    return run_main_status;
+    PyConfig_Clear(&config);
+    return run_status;
 }
