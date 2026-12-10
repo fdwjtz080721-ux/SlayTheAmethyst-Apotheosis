@@ -44,7 +44,7 @@ permissions:
 
 concurrency:
   group: apotheosis-android-cpython-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-python-smoke-apk:
