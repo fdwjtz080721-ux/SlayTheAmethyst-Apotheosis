@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
     }
     if (!PyStatus_Exception(status)) {
         fprintf(stderr,
-                "APOTHEOSIS_EXEC_CONFIG:parse_argv=%d argc=%zd run_command=%d run_module=%d run_filename=%d site_import=%d module_paths_set=%d\\n",
+                "APOTHEOSIS_EXEC_CONFIG:parse_argv=%d argc=%zd run_command=%d run_module=%d run_filename=%d site_import=%d module_paths_set=%d\n",
                 config.parse_argv, config.argv.length,
                 config.run_command != NULL, config.run_module != NULL,
                 config.run_filename != NULL, config.site_import,
@@ -57,13 +57,13 @@ int main(int argc, char **argv) {
         fflush(stderr);
         for (Py_ssize_t i = 0; i < config.argv.length; ++i) {
             char *arg = Py_EncodeLocale(config.argv.items[i], NULL);
-            fprintf(stderr, "APOTHEOSIS_EXEC_ARGV:%zd:%s\\n",
+            fprintf(stderr, "APOTHEOSIS_EXEC_ARGV:%zd:%s\n",
                     i, arg != NULL ? arg : "(encode-failed)");
             PyMem_RawFree(arg);
         }
         if (config.run_command != NULL) {
             char *command = Py_EncodeLocale(config.run_command, NULL);
-            fprintf(stderr, "APOTHEOSIS_EXEC_COMMAND:%s\\n",
+            fprintf(stderr, "APOTHEOSIS_EXEC_COMMAND:%s\n",
                     command != NULL ? command : "(encode-failed)");
             PyMem_RawFree(command);
         }
@@ -139,10 +139,10 @@ int main(int argc, char **argv) {
     PyConfig_Clear(&config);
     PyMem_RawFree(python_argv);
 
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-start\\n");
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-start\n");
     fflush(stderr);
     const int run_main_status = Py_RunMain();
-    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-returned exit=%d\\n", run_main_status);
+    fprintf(stderr, "APOTHEOSIS_EXEC_STAGE:runmain-returned exit=%d\n", run_main_status);
     fflush(stderr);
     return run_main_status;
 }
