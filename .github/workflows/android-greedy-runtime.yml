@@ -117,10 +117,15 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/apotheosis-greedy-runtime"
-          mkdir -p "$OUT/python" "$OUT/python/site-packages" "$OUT/models/pi3c10" "$OUT/mod"
+          mkdir -p "$OUT/python" "$OUT/models/pi3c10" "$OUT/mod"
           cp -a "$PYTHON_ANDROID_ROOT/." "$OUT/python/"
-          SITE="$OUT/python/site-packages"
-          unzip -q "$(find wheelhouse -maxdepth 1 -name '*.whl' -print -quit)" -d "$SITE"
+          PYTHON_STDLIB="$(find "$OUT/python" -type d -path '*/python3.14' -print -quit)"
+          test -n "$PYTHON_STDLIB" && test -d "$PYTHON_STDLIB"
+          SITE="$PYTHON_STDLIB/site-packages"
+          mkdir -p "$SITE"
+          WHEEL="$(find wheelhouse -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$WHEEL" && test -f "$WHEEL"
+          unzip -q "$WHEEL" -d "$SITE"
           test -d "$SITE/numpy"
           cp -a apotheosis/engine/python/sts_env "$SITE/"
           cp apotheosis/target/aarch64-linux-android/release/lib_native.so "$SITE/sts_env/_native.so"
@@ -128,17 +133,18 @@ jobs:
           cp -a apotheosis/python/sts_train "$SITE/"
           cp apotheosis/models/pi3c10/agent.json apotheosis/models/pi3c10/agent.npz "$OUT/models/pi3c10/"
           cp apotheosis/mod/SelfStsBridge.jar apotheosis/mod/SelfStsLaunch.jar "$OUT/mod/"
-          python - <<'PY'
-          import json, pathlib, zipfile
-          root = pathlib.Path("$OUT")
+          OUT="$OUT" python - <<'PY'
+          import json, os, pathlib, zipfile
+          root = pathlib.Path(os.environ["OUT"])
+          site = next(root.glob("python/**/python3.14")) / "site-packages"
           meta = json.loads((root / "models/pi3c10/agent.json").read_text())
           model = root / "models/pi3c10/agent.npz"
           assert model.is_file() and model.stat().st_size > 0
           with zipfile.ZipFile(model) as archive:
               assert archive.testzip() is None
-          assert (root / "python/site-packages/sts_env/_native.so").is_file()
-          assert (root / "python/site-packages/numpy").is_dir()
-          assert (root / "python/site-packages/sts_bridge/agent.py").is_file()
+          assert (site / "sts_env/_native.so").is_file()
+          assert (site / "numpy").is_dir()
+          assert (site / "sts_bridge/agent.py").is_file()
           assert (root / "mod/SelfStsBridge.jar").is_file()
           assert (root / "mod/SelfStsLaunch.jar").is_file()
           assert meta["model"]["kind"] == "transformer"
