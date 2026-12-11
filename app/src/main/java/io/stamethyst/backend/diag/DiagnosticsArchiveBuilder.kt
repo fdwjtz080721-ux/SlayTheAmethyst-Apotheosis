@@ -978,7 +978,7 @@ internal object DiagnosticsArchiveBuilder {
             return writeTextEntryAndCount(
                 zipOutput,
                 "$archiveBase/out/no_agent_output_files.txt",
-                "No agent output files were present under: \${runDir.absolutePath}\n"
+                "No agent output files were present under: ${runDir.absolutePath}\n"
             )
         }
 
