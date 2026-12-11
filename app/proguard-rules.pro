@@ -66,3 +66,6 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# CommunicationMod starts this entry point via app_process; JNI resolves its exact symbol.
+-keep class io.stamethyst.backend.apotheosis.ApotheosisAgentMain { public static void main(java.lang.String[]); private static native int runPython(...); }
