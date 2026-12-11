@@ -115,18 +115,23 @@ jobs:
           set -euo pipefail
           python - <<'PY'
           from pathlib import Path
+          import re
           path = Path("python/sts_bridge/agent.py")
           source = path.read_text()
-          old = '''        if "start" in msg.get("available_commands", []):
-              link.send(start_command(character, job["ascension"], job["seed"]))
-          else:
-              link.send("state")'''
-          new = '''        # Android launcher mode: the human starts the run in the game UI.
-          # Never issue CommunicationMod's start command from the agent.
-          link.send("state")'''
-          if old not in source:
-              raise SystemExit("Could not find start_run's automatic new-run command")
-          source = source.replace(old, new, 1)
+          replacement = """def start_run(job: dict, link: Link, character: str = "ironclad") -> dict | None:
+              \"\"\"Wait until the player starts a run in the game UI; never start one automatically.\"\"\"
+              while True:
+                  msg = link.recv()
+                  if msg is None:
+                      return None
+                  if msg.get("in_game"):
+                      return msg
+                  link.send("state")
+          """
+          pattern = r"def start_run\(job: dict, link: Link, character: str = \"ironclad\"\) -> dict \| None:.*?(?=\ndef at_tip\()"
+          source, count = re.subn(pattern, replacement + "\\n", source, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not locate start_run function for manual-start patch")
           compile(source, str(path), "exec")
           path.write_text(source)
           PY
