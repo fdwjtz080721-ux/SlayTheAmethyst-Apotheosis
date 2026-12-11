@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/android-greedy-runtime.yml"
       - "app/src/main/java/io/stamethyst/backend/apotheosis/**"
+      - "mods/amethyst-runtime-compat/**"
       - "app/src/main/java/io/stamethyst/backend/mods/ModManager.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/LaunchPreparationService.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
@@ -225,7 +226,7 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/apotheosis-greedy-runtime"
-          mkdir -p "$OUT/python" "$OUT/models/pi3c10" "$OUT/mod"
+          mkdir -p "$OUT/python" "$OUT/models/pi3c10" "$OUT/models/w_p3c10" "$OUT/models/v_c10" "$OUT/mod"
           cp -a "$PYTHON_ANDROID_ROOT/." "$OUT/python/"
           PYTHON_STDLIB="$(find "$OUT/python" -type d -path '*/python3.14' -print -quit)"
           test -n "$PYTHON_STDLIB" && test -d "$PYTHON_STDLIB"
@@ -240,6 +241,8 @@ jobs:
           cp -a apotheosis/python/sts_bridge "$SITE/"
           cp -a apotheosis/python/sts_train "$SITE/"
           cp apotheosis/models/pi3c10/agent.json apotheosis/models/pi3c10/agent.npz "$OUT/models/pi3c10/"
+          cp apotheosis/models/w_p3c10/agent.json apotheosis/models/w_p3c10/agent.npz "$OUT/models/w_p3c10/"
+          cp apotheosis/models/v_c10/agent.json apotheosis/models/v_c10/agent.npz "$OUT/models/v_c10/"
           cp apotheosis/mod/SelfStsBridge.jar apotheosis/mod/SelfStsLaunch.jar "$OUT/mod/"
           cp "$CANONICAL_FIELDS_JSON" "$OUT/canonical_fields.json"
           OUT="$OUT" python - <<'PY'
@@ -249,6 +252,13 @@ jobs:
           meta = json.loads((root / "models/pi3c10/agent.json").read_text())
           model = root / "models/pi3c10/agent.npz"
           assert model.is_file() and model.stat().st_size > 0
+          for name in ("w_p3c10", "v_c10"):
+              display_model = root / "models" / name / "agent.npz"
+              display_meta = root / "models" / name / "agent.json"
+              assert display_model.is_file() and display_model.stat().st_size > 0
+              assert display_meta.is_file() and display_meta.stat().st_size > 0
+              with zipfile.ZipFile(display_model) as archive:
+                  assert archive.testzip() is None
           with zipfile.ZipFile(model) as archive:
               assert archive.testzip() is None
           assert (site / "sts_env/_native.so").is_file()
@@ -262,6 +272,7 @@ jobs:
               "mode": "greedy",
               "search": "off",
               "model": "models/pi3c10",
+              "win_probability_models": ["models/w_p3c10", "models/v_c10"],
               "python": "3.14",
               "numpy": "2.4.2",
               "engine": "self-sts-engine 1.3.0 Android ARM64",
