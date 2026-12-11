@@ -14,6 +14,7 @@ on:
       - "app/proguard-rules.pro"
       - "app/src/main/jni/**"
       - "app/build.gradle.kts"
+      - "mods/amethyst-runtime-compat/**"
 
 permissions:
   contents: read
