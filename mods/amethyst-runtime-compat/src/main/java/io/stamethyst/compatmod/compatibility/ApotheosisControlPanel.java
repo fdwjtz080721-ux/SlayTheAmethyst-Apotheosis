@@ -43,7 +43,6 @@ public final class ApotheosisControlPanel implements RenderSubscriber, PostUpdat
         if (autoplay != null || lookupDone) return autoplay;
         synchronized (ApotheosisControlPanel.class) {
             if (autoplay != null || lookupDone) return autoplay;
-            lookupDone = true;
             try {
                 ClassLoader[] loaders = new ClassLoader[] {
                     ApotheosisControlPanel.class.getClassLoader(),
@@ -66,6 +65,7 @@ public final class ApotheosisControlPanel implements RenderSubscriber, PostUpdat
                 Field field = advisor.getField("autoplay");
                 field.setAccessible(true);
                 autoplay = field;
+                lookupDone = true;
             } catch (Throwable error) {
                 if (!warned) {
                     warned = true;
