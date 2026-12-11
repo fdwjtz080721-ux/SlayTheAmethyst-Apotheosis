@@ -41,8 +41,24 @@ public final class ApotheosisControlPanel implements RenderSubscriber, PostUpdat
             if (autoplay != null || lookupDone) return autoplay;
             lookupDone = true;
             try {
-                Class<?> advisor = Class.forName(ADVISOR_CLASS, false,
-                    ApotheosisControlPanel.class.getClassLoader());
+                ClassLoader[] loaders = new ClassLoader[] {
+                    ApotheosisControlPanel.class.getClassLoader(),
+                    Thread.currentThread().getContextClassLoader(),
+                    ClassLoader.getSystemClassLoader()
+                };
+                Class<?> advisor = null;
+                for (ClassLoader loader : loaders) {
+                    if (loader == null) continue;
+                    try {
+                        advisor = Class.forName(ADVISOR_CLASS, false, loader);
+                        break;
+                    } catch (ClassNotFoundException ignored) {
+                        // ModTheSpire may expose the bridge through a sibling mod class loader.
+                    }
+                }
+                if (advisor == null) {
+                    advisor = Class.forName(ADVISOR_CLASS);
+                }
                 Field field = advisor.getField("autoplay");
                 field.setAccessible(true);
                 autoplay = field;
