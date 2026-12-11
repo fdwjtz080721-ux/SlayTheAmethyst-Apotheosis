@@ -18,6 +18,7 @@ public final class ApotheosisCardRewardConfirmPatches {
     private static volatile Field cardHoverCard;
     private static volatile Field relicDoHover;
     private static volatile Field relicHover;
+    private static volatile Field touchCardField;
     private static AbstractCard pendingCard;
     private static CardRewardScreen pendingCardScreen;
     private static boolean pendingBossConfirm;
@@ -32,6 +33,34 @@ public final class ApotheosisCardRewardConfirmPatches {
             f.setAccessible(true);
             return f;
         } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean setTouchCard(CardRewardScreen screen, AbstractCard card) {
+        try {
+            if (touchCardField == null) {
+                touchCardField = CardRewardScreen.class.getDeclaredField("touchCard");
+                touchCardField.setAccessible(true);
+            }
+            touchCardField.set(screen, card);
+            return true;
+        } catch (Throwable error) {
+            System.err.println("[APOTHEOSIS-CARD-REWARD] cannot set native touchCard: " + error);
+            return false;
+        }
+    }
+
+    private static AbstractCard getTouchCard(CardRewardScreen screen) {
+        try {
+            if (touchCardField == null) {
+                touchCardField = CardRewardScreen.class.getDeclaredField("touchCard");
+                touchCardField.setAccessible(true);
+            }
+            Object value = touchCardField.get(screen);
+            return value instanceof AbstractCard ? (AbstractCard) value : null;
+        } catch (Throwable error) {
+            System.err.println("[APOTHEOSIS-CARD-REWARD] cannot read native touchCard: " + error);
             return null;
         }
     }
@@ -81,7 +110,11 @@ public final class ApotheosisCardRewardConfirmPatches {
             if (__instance == null || pendingCardScreen != __instance || pendingCard == null) return;
             // Reproduce the state the native touchscreen flow expects before its
             // confirm-button handler runs on the next game update.
-            __instance.touchCard = pendingCard;
+            if (!setTouchCard(__instance, pendingCard)) {
+                pendingCard = null;
+                pendingCardScreen = null;
+                return;
+            }
             __instance.confirmButton.show();
             __instance.confirmButton.isDisabled = false;
             pendingCard.hb.clicked = false;
@@ -94,7 +127,7 @@ public final class ApotheosisCardRewardConfirmPatches {
     public static class ConfirmAiCard {
         public static void Prefix(CardRewardScreen __instance) {
             if (__instance == null || pendingCardScreen != __instance || pendingCard == null) return;
-            if (__instance.touchCard == pendingCard && __instance.confirmButton != null
+            if (getTouchCard(__instance) == pendingCard && __instance.confirmButton != null
                 && !__instance.confirmButton.isDisabled) {
                 __instance.confirmButton.hb.clicked = true;
                 __instance.confirmButton.hb.clickStarted = false;
