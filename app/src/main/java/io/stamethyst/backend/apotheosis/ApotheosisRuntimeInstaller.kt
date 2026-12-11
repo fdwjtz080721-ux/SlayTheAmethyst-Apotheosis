@@ -136,6 +136,19 @@ object ApotheosisRuntimeInstaller {
         if (!isInstalled(context)) throw IOException("Apotheosis Greedy runtime is not installed")
         val root = runtimeRoot(context)
         val gameDir = RuntimePaths.gameDir(context)
+        // The pi3c10 model is a Heart-run policy. Preserve the player's other preferences,
+        // but enable the three character Heart routes as the original bridge does.
+        val preferencesDir = File(gameDir, "preferences")
+        if (!preferencesDir.mkdirs() && !preferencesDir.isDirectory) {
+            throw IOException("Cannot create the game's preferences directory")
+        }
+        val playerPrefsFile = File(preferencesDir, "STSPlayer")
+        val playerPrefs = if (playerPrefsFile.isFile) JSONObject(playerPrefsFile.readText()) else JSONObject()
+        listOf("IRONCLAD_WIN", "THE_SILENT_WIN", "DEFECT_WIN").forEach {
+            playerPrefs.put(it, "true")
+        }
+        playerPrefsFile.writeText(playerPrefs.toString(2) + "\n")
+
         val outputDir = File(root, "runs/bridge/android-${System.currentTimeMillis()}")
         if (!outputDir.mkdirs() && !outputDir.isDirectory) {
             throw IOException("Cannot create Apotheosis run directory")
