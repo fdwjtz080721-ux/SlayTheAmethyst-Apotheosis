@@ -43,7 +43,7 @@ jobs:
 
           path = Path("python/sts_bridge/agent.py")
           source = path.read_text()
-          marker = "\\ndef main() -> int:\\n"
+          marker = chr(10) + "def main() -> int:" + chr(10)
           if "APOTHEOSIS_SHADOW_TRACE" not in source:
               if marker not in source:
                   raise SystemExit("Could not find agent main() insertion point")
@@ -79,7 +79,8 @@ jobs:
               return result
 
           '''
-              source = source.replace(marker, "\\n" + trace + marker, 1)
+              source = source.replace(marker, chr(10) + trace + marker, 1)
+              compile(source, str(path), "exec")
               path.write_text(source)
           PY
 
