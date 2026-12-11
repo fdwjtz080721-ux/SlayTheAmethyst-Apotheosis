@@ -84,6 +84,35 @@ jobs:
               path.write_text(source)
           PY
 
+      - name: Keep Greedy recovery alive while the game is paused
+        working-directory: apotheosis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("python/sts_bridge/agent.py")
+          source = path.read_text()
+          old = '''            if got is None:
+                rq.drop("no_reply")
+                break
+            outcome, moved = adopt_reply(*got, msg)'''
+          new = '''            if got is None:
+                # Android may leave the game paused in the background for longer than
+                # RECOVER_POLLS. Silence is not a dead game: keep the Greedy agent alive.
+                rq.drop("no_reply")
+                link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")
+                time.sleep(1.0)
+                continue
+            outcome, moved = adopt_reply(*got, msg)'''
+          if old not in source:
+              raise SystemExit("Could not find the bounded autoplay recovery wait")
+          source = source.replace(old, new, 1)
+          compile(source, str(path), "exec")
+          path.write_text(source)
+          PY
+
       - name: Set up Android NDK
         uses: nttld/setup-ndk@v1
         with:
