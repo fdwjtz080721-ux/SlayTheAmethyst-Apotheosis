@@ -192,6 +192,9 @@ object ModManager {
         if (MOD_ID_AMETHYST_FRAME_PROBE == normalized) {
             return hasBundledAsset(context, "components/mods/AmethystFrameProbe.jar")
         }
+        if (MOD_ID_APOTHEOSIS_BRIDGE == normalized) {
+            return ApotheosisRuntimeInstaller.isInstalled(context)
+        }
         return false
     }
 
@@ -215,6 +218,9 @@ object ModManager {
         }
         if (MOD_ID_AMETHYST_FRAME_PROBE == normalized) {
             return RuntimePaths.importedAmethystFrameProbeJar(context)
+        }
+        if (MOD_ID_APOTHEOSIS_BRIDGE == normalized) {
+            return ApotheosisRuntimeInstaller.bridgeModJar(context)
         }
         OptionalModStorageCoordinator.ensureOptionalModLibraryReady(context)
         return File(RuntimePaths.optionalModsLibraryDir(context), "${sanitizeFileName(normalized)}.jar")
