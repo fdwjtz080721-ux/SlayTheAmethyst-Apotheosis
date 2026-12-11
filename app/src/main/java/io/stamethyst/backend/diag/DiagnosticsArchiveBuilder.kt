@@ -972,7 +972,12 @@ internal object DiagnosticsArchiveBuilder {
     ): Int {
         val files = runDir.walkTopDown()
             .filter { it.isFile && it.name != "job.json" && !it.name.endsWith(".bootstrap.log") }
-            .sortedBy { it.relativeTo(runDir).invariantSeparatorsPath }
+            .sortedWith(
+                compareBy<File>(
+                    { if (it.name == "result.json" || it.name == "divergence.json") 0 else 1 },
+                    { it.relativeTo(runDir).invariantSeparatorsPath }
+                )
+            )
             .toList()
         if (files.isEmpty()) {
             return writeTextEntryAndCount(
