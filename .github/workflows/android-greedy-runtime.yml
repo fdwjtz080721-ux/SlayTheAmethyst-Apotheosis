@@ -170,6 +170,32 @@ jobs:
               --manifest-path crates/sts-py/Cargo.toml
           test -f target/aarch64-linux-android/release/lib_native.so
 
+      - name: Export canonical state fields for human recovery
+        working-directory: apotheosis
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p crates/sts-engine/examples
+          cat > crates/sts-engine/examples/export_canonical_fields.rs <<'RS'
+          fn main() {
+              print!("{}", sts_engine::canonical::fields_json().to_canonical());
+          }
+          RS
+          cargo run --release --target x86_64-unknown-linux-gnu \
+            --manifest-path crates/sts-engine/Cargo.toml \
+            --example export_canonical_fields \
+            > "$RUNNER_TEMP/canonical_fields.json"
+          rm crates/sts-engine/examples/export_canonical_fields.rs
+          python - "$RUNNER_TEMP/canonical_fields.json" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          data = json.loads(path.read_text())
+          if not isinstance(data, dict) or not data:
+              raise SystemExit("Canonical field export is empty or invalid")
+          print(f"Exported canonical recovery fields: {path.stat().st_size} bytes")
+          PY
+          echo "CANONICAL_FIELDS_JSON=$RUNNER_TEMP/canonical_fields.json" >> "$GITHUB_ENV"
+
       - name: Assemble and verify Greedy-only runtime bundle
         shell: bash
         run: |
@@ -191,6 +217,7 @@ jobs:
           cp -a apotheosis/python/sts_train "$SITE/"
           cp apotheosis/models/pi3c10/agent.json apotheosis/models/pi3c10/agent.npz "$OUT/models/pi3c10/"
           cp apotheosis/mod/SelfStsBridge.jar apotheosis/mod/SelfStsLaunch.jar "$OUT/mod/"
+          cp "$CANONICAL_FIELDS_JSON" "$OUT/canonical_fields.json"
           OUT="$OUT" python - <<'PY'
           import json, os, pathlib, zipfile
           root = pathlib.Path(os.environ["OUT"])
