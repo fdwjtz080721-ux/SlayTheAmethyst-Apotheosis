@@ -41,6 +41,10 @@ object ApotheosisRuntimeInstaller {
             File(root, "python/prefix/lib/python3.14/site-packages/sts_env/_native.so").isFile &&
             File(root, "models/pi3c10/agent.json").isFile &&
             File(root, "models/pi3c10/agent.npz").isFile &&
+            File(root, "models/w_p3c10/agent.json").isFile &&
+            File(root, "models/w_p3c10/agent.npz").isFile &&
+            File(root, "models/v_c10/agent.json").isFile &&
+            File(root, "models/v_c10/agent.npz").isFile &&
             bridgeModJar(context).isFile &&
             File(root, "canonical_fields.json").isFile
     }
@@ -110,6 +114,10 @@ object ApotheosisRuntimeInstaller {
                 "python/prefix/lib/python3.14/site-packages/sts_bridge/agent.py",
                 "models/pi3c10/agent.json",
                 "models/pi3c10/agent.npz",
+                "models/w_p3c10/agent.json",
+                "models/w_p3c10/agent.npz",
+                "models/v_c10/agent.json",
+                "models/v_c10/agent.npz",
                 "mod/SelfStsBridge.jar",
                 "canonical_fields.json"
             )
@@ -175,6 +183,9 @@ object ApotheosisRuntimeInstaller {
             .put("policy", "net")
             .put("policy_seed", 0)
             .put("model", File(root, "models/pi3c10").absolutePath)
+            .put("w_model", File(root, "models/w_p3c10").absolutePath)
+            .put("v_model", File(root, "models/v_c10").absolutePath)
+            .put("w_port", bridgePort)
             .put("fps", 60)
             .put("pause", false)
             .put("delay", 0)
