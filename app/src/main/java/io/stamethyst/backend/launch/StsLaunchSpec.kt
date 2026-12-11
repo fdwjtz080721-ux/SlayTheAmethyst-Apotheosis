@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import android.view.Display
 import io.stamethyst.BuildConfig
+import io.stamethyst.backend.apotheosis.ApotheosisRuntimeInstaller
 import io.stamethyst.backend.easytier.EasyTierConnectionSnapshot
 import io.stamethyst.backend.easytier.EasyTierConnectionStatus
 import io.stamethyst.backend.easytier.EasyTierSessionController
@@ -282,6 +283,10 @@ object StsLaunchSpec {
         )
         args.add("-Duser.home=${stsHome.absolutePath}")
         args.add("-Duser.dir=${gameDir.absolutePath}")
+        if (ApotheosisRuntimeInstaller.isInstalled(context)) {
+            // Match the simulator's open Secret Portal convention for the Heart-run policy.
+            args.add("-Dselfsts.portal=open")
+        }
         SteamEnvironmentSync.appendSteamJvmProperties(context, args)
         args.add("-Damethyst.expected_exit_marker=${RuntimePaths.expectedGameExitMarker(context).absolutePath}")
         args.add("-Damethyst.in_game_keyboard_request=${RuntimePaths.inGameKeyboardRequestFile(context).absolutePath}")
