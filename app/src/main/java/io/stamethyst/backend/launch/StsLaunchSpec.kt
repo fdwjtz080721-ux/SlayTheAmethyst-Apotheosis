@@ -286,6 +286,8 @@ object StsLaunchSpec {
         if (ApotheosisRuntimeInstaller.isInstalled(context)) {
             // Match the simulator's open Secret Portal convention for the Heart-run policy.
             args.add("-Dselfsts.portal=open")
+            // The original bridge shares one loopback UDP port for Advisor and canonical recovery.
+            ApotheosisRuntimeInstaller.appendBridgeJvmArgs(context, args)
         }
         SteamEnvironmentSync.appendSteamJvmProperties(context, args)
         args.add("-Damethyst.expected_exit_marker=${RuntimePaths.expectedGameExitMarker(context).absolutePath}")
