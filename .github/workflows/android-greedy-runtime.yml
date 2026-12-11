@@ -94,18 +94,13 @@ jobs:
 
           path = Path("python/sts_bridge/agent.py")
           source = path.read_text()
-          old = '''            if got is None:
-                rq.drop("no_reply")
-                break
-            outcome, moved = adopt_reply(*got, msg)'''
-          new = '''            if got is None:
-                # Android may leave the game paused in the background for longer than
-                # RECOVER_POLLS. Silence is not a dead game: keep the Greedy agent alive.
-                rq.drop("no_reply")
-                link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")
-                time.sleep(1.0)
-                continue
-            outcome, moved = adopt_reply(*got, msg)'''
+          old = 'rq.drop("no_reply")' + chr(10) + (" " * 16) + "break"
+          new = (
+              'rq.drop("no_reply")' + chr(10)
+              + (" " * 16) + 'link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")' + chr(10)
+              + (" " * 16) + "time.sleep(1.0)" + chr(10)
+              + (" " * 16) + "continue"
+          )
           if old not in source:
               raise SystemExit("Could not find the bounded autoplay recovery wait")
           source = source.replace(old, new, 1)
