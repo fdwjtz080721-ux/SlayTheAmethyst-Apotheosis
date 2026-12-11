@@ -61,6 +61,8 @@ internal object DiagnosticsArchiveBuilder {
     private const val SHARE_DIR_NAME = "share"
     private const val MAX_WORKSHOP_DOWNLOAD_TASKS_IN_ARCHIVE = 10
     private const val MAX_JVM_HISTOGRAMS_IN_PERFORMANCE_ARCHIVE = 10
+    private const val MAX_APOTHEOSIS_RUN_FILES = 64
+    private const val MAX_APOTHEOSIS_RUN_TOTAL_BYTES = 16L * 1024L * 1024L
 
     /** Zip entries are tiny; buffering avoids one syscall per 512-byte Deflater flush. */
     private const val OUTPUT_BUFFER_BYTES = 64 * 1024
@@ -952,8 +954,62 @@ internal object DiagnosticsArchiveBuilder {
                     "$base/job.json.bootstrap.log",
                     MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES
                 )
+                count += writeApotheosisRunOutputFiles(zipOutput, runDir, base)
             }
         }
+        return count
+    }
+
+    /**
+     * The agent writes its run artifacts directly into the job's "out" directory (the
+     * android-<id> directory). Include those files so a clean SystemExit can be diagnosed
+     * from the recorded state rather than only from the bootstrap log.
+     */
+    private fun writeApotheosisRunOutputFiles(
+        zipOutput: ZipOutputStream,
+        runDir: File,
+        archiveBase: String
+    ): Int {
+        val files = runDir.walkTopDown()
+            .filter { it.isFile && it.name != "job.json" && !it.name.endsWith(".bootstrap.log") }
+            .sortedBy { it.relativeTo(runDir).invariantSeparatorsPath }
+            .toList()
+        if (files.isEmpty()) {
+            return writeTextEntryAndCount(
+                zipOutput,
+                "$archiveBase/out/no_agent_output_files.txt",
+                "No agent output files were present under: \${runDir.absolutePath}\n"
+            )
+        }
+
+        var count = 0
+        var includedBytes = 0L
+        val manifest = StringBuilder()
+        files.forEachIndexed { index, file ->
+            val relative = file.relativeTo(runDir).invariantSeparatorsPath
+            if (index >= MAX_APOTHEOSIS_RUN_FILES ||
+                includedBytes >= MAX_APOTHEOSIS_RUN_TOTAL_BYTES
+            ) {
+                manifest.append("OMITTED ").append(relative).append(" (archive limit)\n")
+                return@forEachIndexed
+            }
+            val remaining = MAX_APOTHEOSIS_RUN_TOTAL_BYTES - includedBytes
+            val limit = minOf(MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES, remaining)
+            manifest.append("INCLUDED ").append(relative)
+                .append(" (").append(file.length()).append(" bytes; cap ").append(limit).append(")\n")
+            count += writeTailFileOrMissing(
+                zipOutput,
+                file,
+                "$archiveBase/out/$relative",
+                limit
+            )
+            includedBytes += minOf(file.length(), limit)
+        }
+        count += writeTextEntryAndCount(
+            zipOutput,
+            "$archiveBase/out/manifest.txt",
+            manifest.toString()
+        )
         return count
     }
 
