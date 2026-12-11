@@ -2,6 +2,7 @@ package io.stamethyst.backend.mods
 
 import android.content.Context
 import io.stamethyst.backend.resources.RuntimeResourceProvider
+import io.stamethyst.backend.apotheosis.ApotheosisRuntimeInstaller
 import io.stamethyst.backend.workshop.WorkshopMetadataStore
 import io.stamethyst.config.LauncherConfig
 import io.stamethyst.config.RuntimePaths
@@ -28,6 +29,8 @@ object ModManager {
     const val MOD_ID_AMETHYST_FLOATING_TOOLS = "amethystfloatingtools"
     const val MOD_ID_RAM_SAVER = "ramsaver"
     const val MOD_ID_AMETHYST_FRAME_PROBE = "amethystframeprobe"
+    const val MOD_ID_APOTHEOSIS_BRIDGE = "selfstsbridge"
+    const val MOD_ID_COMMUNICATIONMOD = "communicationmod"
     const val OPTIONAL_MOD_PRIORITY_MIN = 0
     const val OPTIONAL_MOD_PRIORITY_MAX = 10
     private const val UNSET_OPTIONAL_MOD_PRIORITY_SORT_VALUE = OPTIONAL_MOD_PRIORITY_MAX + 1
@@ -38,7 +41,8 @@ object ModManager {
             MOD_ID_AMETHYST_RUNTIME_COMPAT,
             MOD_ID_AMETHYST_FLOATING_TOOLS,
             MOD_ID_RAM_SAVER,
-            MOD_ID_AMETHYST_FRAME_PROBE
+            MOD_ID_AMETHYST_FRAME_PROBE,
+            MOD_ID_APOTHEOSIS_BRIDGE
         )
     )
 
