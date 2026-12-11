@@ -184,7 +184,16 @@ object ApotheosisRuntimeInstaller {
         }
         val appProcess = File("/system/bin/app_process")
         if (!appProcess.canExecute()) throw IOException("Android app_process is unavailable")
+        // CommunicationMod starts this command from the game JVM, whose inherited
+        // LD_LIBRARY_PATH may contain the bundled JRE's incompatible libjpeg.so.
+        // Clear linker overrides before app_process loads libandroid_runtime.so.
+        // Android's /system/bin/env is provided by toybox and accepts repeated -u.
         val command = listOf(
+            "/system/bin/env",
+            "-u",
+            "LD_LIBRARY_PATH",
+            "-u",
+            "LD_PRELOAD",
             appProcess.absolutePath,
             "/system/bin",
             "-cp",
