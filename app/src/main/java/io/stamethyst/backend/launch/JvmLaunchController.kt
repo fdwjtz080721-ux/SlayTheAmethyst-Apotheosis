@@ -8,6 +8,7 @@ import io.stamethyst.BootOverlayController
 import io.stamethyst.R
 import io.stamethyst.backend.crash.LatestLogCrashDetector
 import io.stamethyst.backend.diag.MemoryDiagnosticsLogger
+import io.stamethyst.backend.diag.ApotheosisLogcatCapture
 import io.stamethyst.backend.mods.ModJarSupport
 import io.stamethyst.backend.render.DisplayConfigSync
 import io.stamethyst.backend.render.MobileGluesConfigFile
@@ -472,6 +473,9 @@ class JvmLaunchController(
                 }
 
                 throwIfCancelled()
+                measureStartupStep("start_apotheosis_logcat_capture") {
+                    ApotheosisLogcatCapture.start(context)
+                }
                 launchExitCode = VMLauncher.launchJVM(launchArgs.toTypedArray())
 
             } catch (t: Throwable) {
@@ -495,6 +499,7 @@ class JvmLaunchController(
                 stopLatestLogCapMonitor()
                 stopRuntimeHeapSnapshotMonitor()
                 stopBootBridgeEventMonitor()
+                ApotheosisLogcatCapture.stop()
                 jvmLaunchThread = null
                 lastLoggedHeapPressureBucket = -1
             }
