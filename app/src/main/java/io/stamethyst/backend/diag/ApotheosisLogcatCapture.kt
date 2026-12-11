@@ -40,14 +40,12 @@ internal object ApotheosisLogcatCapture {
             return
         }
         writer = logWriter
-        logWriter.appendLine("=== Apotheosis logcat capture started; covers JVM launch through game exit ===")
+        logWriter.appendLine("=== Apotheosis logcat capture started; buffers=main,system,crash; tags=ApotheosisAgentMain,ApotheosisPython,libapotheosis_python_exec,libc,DEBUG,AndroidRuntime ===")
 
         val command = listOf(
             "logcat",
             "-v", "threadtime",
-            "-b", "main",
-            "-b", "system",
-            "-b", "crash",
+            "-b", "main,system,crash",
             "ApotheosisAgentMain:I",
             "ApotheosisPython:I",
             "libapotheosis_python_exec:I",
