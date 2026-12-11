@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - apotheosis-integration
+      - greedy-fixes-48766410253
     paths:
       - ".github/workflows/android-greedy-runtime.yml"
       - "app/src/main/java/io/stamethyst/backend/apotheosis/**"
