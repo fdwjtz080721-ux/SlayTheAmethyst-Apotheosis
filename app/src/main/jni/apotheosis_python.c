@@ -153,12 +153,24 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
     __android_log_print(ANDROID_LOG_INFO, TAG, "CPython initialized; importing agent");
 
     static const char bootstrap[] =
-            "import os, runpy, sys, traceback\n"
+            "import os, runpy, stat, sys, traceback, faulthandler\n"
             "_log = open(os.environ['APOTHEOSIS_BOOTSTRAP_LOG'], 'a', buffering=1)\n"
             "def _stage(message):\n"
             "    print('APOTHEOSIS_PY_STAGE:' + message, file=_log, flush=True)\n"
             "_stage('bootstrap-entered')\n"
             "sys.stderr = _log\n"
+            "try:\n"
+            "    _fd1 = os.fstat(1)\n"
+            "    _stage('stdout-fd1=' + ('fifo' if stat.S_ISFIFO(_fd1.st_mode) else 'mode:' + oct(_fd1.st_mode)))\n"
+            "except BaseException as _fd_error:\n"
+            "    _stage('stdout-fd1-error=' + repr(_fd_error))\n"
+            "try:\n"
+            "    _stage('sys.stdout=' + repr(sys.stdout) + ' fileno=' + str(sys.stdout.fileno()))\n"
+            "except BaseException as _stdout_error:\n"
+            "    _stage('sys.stdout-error=' + repr(_stdout_error))\n"
+            "faulthandler.enable(file=_log, all_threads=True)\n"
+            "faulthandler.dump_traceback_later(100, repeat=False, file=_log, exit=False)\n"
+            "_stage('faulthandler-armed:100s')\n"
             "sys.argv = ['sts_bridge.agent', os.environ['APOTHEOSIS_JOB_FILE']]\n"
             "try:\n"
             "    _stage('importing-numpy')\n"
@@ -180,6 +192,7 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
             "    traceback.print_exc(file=_log)\n"
             "    raise\n"
             "finally:\n"
+            "    faulthandler.cancel_dump_traceback_later()\n"
             "    _log.flush()\n"
             "    _log.close()\n";
 
