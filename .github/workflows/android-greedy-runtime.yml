@@ -108,6 +108,29 @@ jobs:
           path.write_text(source)
           PY
 
+      - name: Wait for the player to start the run
+        working-directory: apotheosis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("python/sts_bridge/agent.py")
+          source = path.read_text()
+          old = '''        if "start" in msg.get("available_commands", []):
+              link.send(start_command(character, job["ascension"], job["seed"]))
+          else:
+              link.send("state")'''
+          new = '''        # Android launcher mode: the human starts the run in the game UI.
+          # Never issue CommunicationMod's start command from the agent.
+          link.send("state")'''
+          if old not in source:
+              raise SystemExit("Could not find start_run's automatic new-run command")
+          source = source.replace(old, new, 1)
+          compile(source, str(path), "exec")
+          path.write_text(source)
+          PY
+
       - name: Set up Android NDK
         uses: nttld/setup-ndk@v1
         with:
@@ -225,7 +248,7 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/apotheosis-greedy-runtime"
-          mkdir -p "$OUT/python" "$OUT/models/pi3c10" "$OUT/mod"
+          mkdir -p "$OUT/python" "$OUT/models/pi3c10" "$OUT/models/w_p3c10" "$OUT/models/v_c10" "$OUT/mod"
           cp -a "$PYTHON_ANDROID_ROOT/." "$OUT/python/"
           PYTHON_STDLIB="$(find "$OUT/python" -type d -path '*/python3.14' -print -quit)"
           test -n "$PYTHON_STDLIB" && test -d "$PYTHON_STDLIB"
@@ -240,6 +263,8 @@ jobs:
           cp -a apotheosis/python/sts_bridge "$SITE/"
           cp -a apotheosis/python/sts_train "$SITE/"
           cp apotheosis/models/pi3c10/agent.json apotheosis/models/pi3c10/agent.npz "$OUT/models/pi3c10/"
+          cp apotheosis/models/w_p3c10/agent.json apotheosis/models/w_p3c10/agent.npz "$OUT/models/w_p3c10/"
+          cp apotheosis/models/v_c10/agent.json apotheosis/models/v_c10/agent.npz "$OUT/models/v_c10/"
           cp apotheosis/mod/SelfStsBridge.jar apotheosis/mod/SelfStsLaunch.jar "$OUT/mod/"
           cp "$CANONICAL_FIELDS_JSON" "$OUT/canonical_fields.json"
           OUT="$OUT" python - <<'PY'
@@ -249,6 +274,9 @@ jobs:
           meta = json.loads((root / "models/pi3c10/agent.json").read_text())
           model = root / "models/pi3c10/agent.npz"
           assert model.is_file() and model.stat().st_size > 0
+          for name in ("w_p3c10", "v_c10"):
+              assert (root / "models" / name / "agent.json").is_file()
+              assert (root / "models" / name / "agent.npz").is_file()
           with zipfile.ZipFile(model) as archive:
               assert archive.testzip() is None
           assert (site / "sts_env/_native.so").is_file()
@@ -262,6 +290,8 @@ jobs:
               "mode": "greedy",
               "search": "off",
               "model": "models/pi3c10",
+              "win_probability_models": ["models/w_p3c10", "models/v_c10"],
+              "player_starts_run": True,
               "python": "3.14",
               "numpy": "2.4.2",
               "engine": "self-sts-engine 1.3.0 Android ARM64",
