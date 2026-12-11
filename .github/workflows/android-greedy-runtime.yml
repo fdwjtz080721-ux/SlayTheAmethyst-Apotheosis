@@ -190,6 +190,8 @@ jobs:
           new_sig = "def _play(job, link, sh, choose, taker, hud, out, steps, full, final_act, predicted, player=None, wtrack=None," + nl + "          adv=None, initial_msg=None) -> dict:"
           if old_sig in source:
               source = source.replace(old_sig, new_sig, 1)
+          if new_sig not in source:
+              raise SystemExit("The _play signature did not accept the already-attached game state")
           old_msg = "    msg = start_run(job, link, sh.character)" + nl
           new_msg = "    msg = initial_msg if initial_msg is not None else start_run(job, link, sh.character)" + nl
           if old_msg not in source:
@@ -201,6 +203,8 @@ jobs:
           if call_old not in source:
               raise SystemExit("Could not locate run_shadow _play call")
           source = source.replace(call_old, call_new, 1)
+          if "initial_msg=initial_msg" not in source or "msg = initial_msg if initial_msg is not None" not in source:
+              raise SystemExit("The attached live game state is not passed through to _play")
 
           # A transient no-reply keeps the process alive; EOF ends it cleanly.
           old_wait = (
