@@ -3,6 +3,7 @@ package io.stamethyst.backend.launch
 import android.content.Context
 import io.stamethyst.R
 import io.stamethyst.backend.diag.MemoryDiagnosticsLogger
+import io.stamethyst.backend.apotheosis.ApotheosisRuntimeInstaller
 import io.stamethyst.backend.launch.ComponentInstaller
 import io.stamethyst.config.RuntimePaths
 import io.stamethyst.config.SteamGameDirMigration
@@ -81,6 +82,16 @@ object LaunchPreparationService {
         RuntimePaths.ensureBaseDirs(context)
 
         throwIfInterrupted()
+        if (ApotheosisRuntimeInstaller.hasBundledPayload(context)) {
+            reportProgress(
+                progressCallback,
+                80,
+                "Installing Apotheosis Greedy runtime"
+            )
+            ApotheosisRuntimeInstaller.ensureInstalled(context)
+        }
+
+        throwIfInterrupted()
         reportProgress(
             progressCallback,
             86,
@@ -109,6 +120,9 @@ object LaunchPreparationService {
                 context,
                 performanceDeepDiagnosticsOverride
             )
+            if (ApotheosisRuntimeInstaller.isInstalled(context)) {
+                ApotheosisRuntimeInstaller.configureCommunicationMod(context)
+            }
             OptionalModStorageCoordinator.prepareMtsModFileList(context, launchSnapshot)
             SteamEnvironmentSync.syncForLaunch(context)
             MemoryDiagnosticsLogger.logModSnapshot(
