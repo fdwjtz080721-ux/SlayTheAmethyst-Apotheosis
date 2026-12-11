@@ -688,7 +688,11 @@ object ModManager {
     fun buildLaunchModSnapshot(
         context: Context,
         performanceDeepDiagnosticsOverride: Boolean? = null
-    ): LaunchModSnapshot = LegacyModLibraryMigration.withStableStorage(context) {
+    ): LaunchModSnapshot {
+        if (ApotheosisRuntimeInstaller.isInstalled(context)) {
+            ensureCommunicationModEnabled(context)
+        }
+        return LegacyModLibraryMigration.withStableStorage(context) {
         val requiredEntries = ArrayList<RequiredLaunchModEntry>()
         requiredEntries.add(
             resolveRequiredLaunchModEntry(
@@ -742,6 +746,15 @@ object ModManager {
                 )
             )
         }
+        if (ApotheosisRuntimeInstaller.isInstalled(context)) {
+            requiredEntries.add(
+                resolveRequiredLaunchModEntry(
+                    ApotheosisRuntimeInstaller.bridgeModJar(context),
+                    MOD_ID_APOTHEOSIS_BRIDGE,
+                    "SelfStsBridge.jar"
+                )
+            )
+        }
 
         val optionalSelection = resolveOptionalLaunchSelection(context)
         val launchModFiles = ArrayList<File>()
@@ -788,6 +801,16 @@ object ModManager {
             enabledOptionalModIds = enabledOptionalModIds,
             launchModFilesByModId = LinkedHashMap(filesByModId)
         )
+        }
+    }
+
+    private fun ensureCommunicationModEnabled(context: Context) {
+        val communicationMod = findOptionalModFiles(context).firstOrNull { entry ->
+            normalizeModId(entry.normalizedModId) == MOD_ID_COMMUNICATIONMOD ||
+                normalizeModId(entry.rawModId) == MOD_ID_COMMUNICATIONMOD ||
+                normalizeModId(entry.launchModId) == MOD_ID_COMMUNICATIONMOD
+        } ?: throw IOException("Apotheosis Greedy requires CommunicationMod. Import CommunicationMod.jar first.")
+        setOptionalModEnabled(context, communicationMod.storageKey, true)
     }
 
     @JvmStatic
