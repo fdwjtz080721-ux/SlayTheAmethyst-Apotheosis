@@ -34,15 +34,37 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
         return 126;
     }
 
+    char site_packages[PATH_MAX];
+    char library_dir[PATH_MAX];
+    int site_len = snprintf(site_packages, sizeof(site_packages),
+                            "%s/lib/python3.14/site-packages", home);
+    int lib_len = snprintf(library_dir, sizeof(library_dir), "%s/lib", home);
+    if (site_len < 0 || site_len >= (int) sizeof(site_packages) ||
+        lib_len < 0 || lib_len >= (int) sizeof(library_dir)) {
+        throw_runtime(env, "Apotheosis Python paths exceed the supported length");
+        return 126;
+    }
+
+    /*
+     * CPython's Android distribution is a relocatable prefix. Set site-packages
+     * explicitly: unlike a desktop venv, an embedded app_process invocation
+     * must not rely on the caller's PYTHONPATH or working directory.
+     */
     if (setenv("PYTHONHOME", home, 1) != 0 ||
+        setenv("PYTHONPATH", site_packages, 1) != 0 ||
         setenv("PYTHONUTF8", "1", 1) != 0 ||
         setenv("PYTHONNOUSERSITE", "1", 1) != 0 ||
+        setenv("PYTHONDONTWRITEBYTECODE", "1", 1) != 0 ||
         setenv("TMPDIR", tmp, 1) != 0 || chdir(cwd) != 0) {
         char message[512];
         snprintf(message, sizeof(message), "Cannot prepare CPython environment: %s", strerror(errno));
         throw_runtime(env, message);
         return 126;
     }
+
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+                        "CPython paths: home=%s site=%s cwd=%s tmp=%s",
+                        home, site_packages, cwd, tmp);
 
     void *python = dlopen(lib_path, RTLD_NOW | RTLD_GLOBAL);
     if (!python) {
