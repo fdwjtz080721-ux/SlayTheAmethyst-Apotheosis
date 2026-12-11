@@ -629,6 +629,10 @@ object RuntimePaths {
     fun logcatSystemCaptureLog(context: Context): File = File(logcatDir(context), LOGCAT_SYSTEM_CAPTURE_FILE_NAME)
 
     @JvmStatic
+    fun apotheosisLogcatCaptureLog(context: Context): File =
+        File(logcatDir(context), "apotheosis_agent_logcat.log")
+
+    @JvmStatic
     fun listLogcatCaptureFiles(context: Context): List<File> {
         return listLogcatCaptureFiles(
             context = context,
