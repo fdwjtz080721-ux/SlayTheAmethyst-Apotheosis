@@ -34,6 +34,31 @@ jobs:
           ref: v1.3.0
           path: apotheosis
 
+      - name: Verify player-controlled Greedy integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          installer = Path("app/src/main/java/io/stamethyst/backend/apotheosis/ApotheosisRuntimeInstaller.kt").read_text()
+          panel = Path("mods/amethyst-runtime-compat/src/main/java/io/stamethyst/compatmod/compatibility/ApotheosisControlPanel.java").read_text()
+          compat = Path("mods/amethyst-runtime-compat/src/main/java/io/stamethyst/compatmod/AmethystRuntimeCompat.java").read_text()
+          checks = {
+              "agent starts in human-control mode": 'selfsts.autoplay=off' in installer,
+              "advisor follows the live human run": '.put("advisor", true)' in installer,
+              "agent waits for game start instead of creating a run": 'runAtGameStart", "true"' in installer,
+              "game panel initializes fail-closed": 'setEnabled(false)' in panel,
+              "game panel can toggle the Advisor": 'setEnabled(!enabled())' in panel,
+              "game panel is registered": 'ApotheosisControlPanel.initialize()' in compat,
+              "panel reports backend liveness": 'connected()' in panel,
+          }
+          for label, ok in checks.items():
+              print(("PASS " if ok else "FAIL ") + label)
+          if not all(checks.values()):
+              raise SystemExit("Player-controlled Greedy integration verification failed")
+          PY
+
+
       - name: Instrument shadow run return reason
         working-directory: apotheosis
         shell: bash
