@@ -62,6 +62,18 @@ public final class ApotheosisCardRewardConfirmPatches {
         return doHoverField;
     }
 
+    private static boolean hasClickedRewardCard(CardRewardScreen screen) {
+        if (screen == null || screen.rewardGroup == null) {
+            return false;
+        }
+        for (com.megacrit.cardcrawl.cards.AbstractCard card : screen.rewardGroup) {
+            if (card != null && card.hb != null && (card.hb.clicked || card.hb.clickStarted)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @SpirePatch2(
         clz = CardRewardScreen.class,
         method = "cardSelectUpdate"
@@ -71,11 +83,11 @@ public final class ApotheosisCardRewardConfirmPatches {
             if (__instance == null) {
                 return;
             }
-            if (isCommunicationModCardChoicePending()) {
+            // CommunicationMod versions differ in when they clear the private doHover
+            // flag. The selected reward card's own hitbox is the durable signal that
+            // its synthetic click reached the game, so accept either signal.
+            if (isCommunicationModCardChoicePending() || hasClickedRewardCard(__instance)) {
                 pendingScreen = __instance;
-                System.err.println(
-                    "[APOTHEOSIS-CARD-REWARD] detected CommunicationMod card selection"
-                );
             }
         }
 
