@@ -15,10 +15,16 @@ public final class ApotheosisAgentMain {
             return;
         }
         try {
+            System.err.println("APOTHEOSIS_AGENT_STAGE:main-entered args=" + args.length);
+            System.err.println("APOTHEOSIS_AGENT_STAGE:loading-native-shim " + args[0]);
             System.load(args[0]);
+            System.err.println("APOTHEOSIS_AGENT_STAGE:native-shim-loaded");
+            System.err.println("APOTHEOSIS_AGENT_STAGE:starting-python module=" +
+                    (args.length > 6 ? args[6] : "<missing>"));
             String[] pythonArgs = new String[args.length - 5];
             System.arraycopy(args, 5, pythonArgs, 0, pythonArgs.length);
             int status = runPython(args[1], args[2], args[3], args[4], pythonArgs);
+            System.err.println("APOTHEOSIS_AGENT_STAGE:python-exited status=" + status);
             System.exit(status);
         } catch (Throwable error) {
             error.printStackTrace(System.err);
