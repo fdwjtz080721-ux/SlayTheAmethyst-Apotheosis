@@ -13,6 +13,7 @@ import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 /**
  * Touch control for Apotheosis Greedy. The agent connection remains resident so it can
@@ -28,10 +29,13 @@ public final class ApotheosisControlPanel implements RenderSubscriber, PostUpdat
     private static volatile Field autoplay;
     private static volatile boolean lookupDone;
     private static volatile boolean warned;
+    private static volatile Method liveMethod;
 
     private ApotheosisControlPanel() {}
 
     public static void initialize() {
+        // Fail closed: the game always starts under the player's control.
+        setEnabled(false);
         BaseMod.subscribe(new ApotheosisControlPanel());
     }
 
@@ -71,6 +75,23 @@ public final class ApotheosisControlPanel implements RenderSubscriber, PostUpdat
             }
         }
         return autoplay;
+    }
+
+    private static boolean connected() {
+        try {
+            Field field = autoplayField();
+            if (field == null) return false;
+            Method method = liveMethod;
+            if (method == null) {
+                Class<?> advisor = field.getDeclaringClass();
+                method = advisor.getDeclaredMethod("live");
+                method.setAccessible(true);
+                liveMethod = method;
+            }
+            return Boolean.TRUE.equals(method.invoke(null));
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static boolean inGame() {
@@ -142,8 +163,13 @@ public final class ApotheosisControlPanel implements RenderSubscriber, PostUpdat
             y + h - 22.0F * Settings.scale, Color.GOLD);
         FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont,
             on ? "AI：已开启" : "AI：已关闭",
-            x + 74.0F * Settings.scale, y + 29.0F * Settings.scale,
+            x + 74.0F * Settings.scale, y + 39.0F * Settings.scale,
             on ? ON : OFF);
+        boolean online = connected();
+        FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont,
+            online ? "后端连接正常" : "等待 AI 连接",
+            x + 74.0F * Settings.scale, y + 17.0F * Settings.scale,
+            online ? ON : OFF);
         FontHelper.renderFontCentered(sb, FontHelper.tipBodyFont,
             on ? "关闭 AI" : "开启 AI",
             x + 214.0F * Settings.scale, y + 29.0F * Settings.scale,
