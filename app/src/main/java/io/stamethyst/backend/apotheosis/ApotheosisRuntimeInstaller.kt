@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.DatagramSocket
 import java.security.SecureRandom
 import java.util.Properties
 import java.util.zip.ZipInputStream
@@ -40,7 +41,8 @@ object ApotheosisRuntimeInstaller {
             File(root, "python/prefix/lib/python3.14/site-packages/sts_env/_native.so").isFile &&
             File(root, "models/pi3c10/agent.json").isFile &&
             File(root, "models/pi3c10/agent.npz").isFile &&
-            bridgeModJar(context).isFile
+            bridgeModJar(context).isFile &&
+            File(root, "canonical_fields.json").isFile
     }
 
     @JvmStatic
@@ -108,7 +110,8 @@ object ApotheosisRuntimeInstaller {
                 "python/prefix/lib/python3.14/site-packages/sts_bridge/agent.py",
                 "models/pi3c10/agent.json",
                 "models/pi3c10/agent.npz",
-                "mod/SelfStsBridge.jar"
+                "mod/SelfStsBridge.jar",
+                "canonical_fields.json"
             )
             required.forEach { if (!File(staging, it).isFile) throw IOException("Greedy runtime file missing: $it") }
             File(staging, ".installed").writeText("apotheosis-v1.3.0-greedy-arm64\n")
@@ -153,6 +156,15 @@ object ApotheosisRuntimeInstaller {
             throw IOException("Cannot create Apotheosis run directory")
         }
 
+        val bridgePort = DatagramSocket(0).use { it.localPort }
+        val canonicalFields = File(root, "canonical_fields.json")
+        if (!canonicalFields.isFile || canonicalFields.length() <= 0L) {
+            throw IOException("Apotheosis canonical recovery fields are missing")
+        }
+        val bridgeSettings = Properties().apply { setProperty("port", bridgePort.toString()) }
+        val settingsFile = bridgeSettingsFile(context)
+        settingsFile.outputStream().use { bridgeSettings.store(it, "Apotheosis Advisor and Recovery") }
+
         val seedLong = SecureRandom().nextLong().ushr(1)
         val seed = encodeSeed(seedLong)
         val job = JSONObject()
@@ -172,6 +184,12 @@ object ApotheosisRuntimeInstaller {
             .put("take_free_kills", true)
             .put("predict", false)
             .put("search", "off")
+            // Original v1.3.0 Advisor: P toggles autoplay / human control.
+            // Canonical recovery is enabled while the human has control.
+            .put("advisor", true)
+            .put("advisor_port", bridgePort)
+            .put("recover", "human")
+            .put("canon_port", bridgePort)
 
         val jobFile = File(outputDir, "job.json")
         jobFile.writeText(job.toString(2) + "\n")
@@ -219,6 +237,30 @@ object ApotheosisRuntimeInstaller {
         properties.setProperty("verbose", "false")
         properties.setProperty("maxInitializationTimeout", "120")
         configFile.outputStream().use { properties.store(it, "Apotheosis v1.3.0 Greedy agent") }
+    }
+
+    private fun bridgeSettingsFile(context: Context): File =
+        File(runtimeRoot(context), "bridge.properties")
+
+    /** Add the original bridge mod's advisor and canonical-recovery JVM settings. */
+    @JvmStatic
+    fun appendBridgeJvmArgs(context: Context, args: MutableList<String>) {
+        if (!isInstalled(context)) return
+        val settings = Properties()
+        val settingsFile = bridgeSettingsFile(context)
+        if (!settingsFile.isFile) {
+            throw IOException("Apotheosis bridge settings are missing; prepare the launch again")
+        }
+        settingsFile.inputStream().use(settings::load)
+        val port = settings.getProperty("port")?.toIntOrNull()
+            ?.takeIf { it in 1..65535 }
+            ?: throw IOException("Apotheosis bridge UDP port is invalid")
+        val fields = File(runtimeRoot(context), "canonical_fields.json")
+        if (!fields.isFile || fields.length() <= 0L) {
+            throw IOException("Apotheosis canonical recovery fields are missing")
+        }
+        args.add("-Dselfsts.hud.port=$port")
+        args.add("-Dselfsts.canon.fields=${fields.absolutePath}")
     }
 
     private fun encodeSeed(value: Long): String {
