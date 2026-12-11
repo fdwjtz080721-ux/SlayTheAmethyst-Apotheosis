@@ -7,7 +7,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.DatagramSocket
-import java.security.SecureRandom
 import java.util.Properties
 import java.util.zip.ZipInputStream
 
@@ -19,7 +18,6 @@ object ApotheosisRuntimeInstaller {
     private const val ASSET_PATH = "apotheosis/apotheosis-greedy-android-arm64.zip"
     private const val ROOT_NAME = "apotheosis-greedy"
     private const val MAX_UNPACKED_BYTES = 512L * 1024L * 1024L
-    private val seedAlphabet = "0123456789ABCDEFGHIJKLMNPQRSTUVWXYZ".toCharArray()
 
     @JvmStatic
     fun runtimeRoot(context: Context): File = File(context.filesDir, ROOT_NAME)
@@ -173,12 +171,10 @@ object ApotheosisRuntimeInstaller {
         val settingsFile = bridgeSettingsFile(context)
         settingsFile.outputStream().use { bridgeSettings.store(it, "Apotheosis Advisor and Recovery") }
 
-        val seedLong = SecureRandom().nextLong().ushr(1)
-        val seed = encodeSeed(seedLong)
+        // The player owns run creation and seed selection. These placeholders are replaced
+        // by the first live game state before Apotheosis constructs its Shadow.
         val job = JSONObject()
             .put("mode", "shadow")
-            .put("seed", seed)
-            .put("seed_long", seedLong)
             .put("ascension", 20)
             .put("policy", "net")
             .put("policy_seed", 0)
@@ -271,20 +267,11 @@ object ApotheosisRuntimeInstaller {
             throw IOException("Apotheosis canonical recovery fields are missing")
         }
         args.add("-Dselfsts.hud.port=$port")
+        // Never let the agent take control merely because the game has launched.
+        args.add("-Dselfsts.autoplay=off")
         args.add("-Dselfsts.canon.fields=${fields.absolutePath}")
     }
 
-    private fun encodeSeed(value: Long): String {
-        if (value == 0L) return "0"
-        var remaining = value
-        val result = StringBuilder()
-        while (remaining > 0) {
-            val digit = (remaining % seedAlphabet.size).toInt()
-            result.append(seedAlphabet[digit])
-            remaining /= seedAlphabet.size
-        }
-        return result.reverse().toString()
-    }
 
     private fun deleteTree(file: File) {
         if (!file.exists()) return
