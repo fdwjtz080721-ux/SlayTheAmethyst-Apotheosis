@@ -33,6 +33,56 @@ jobs:
           ref: v1.3.0
           path: apotheosis
 
+      - name: Instrument shadow run return reason
+        working-directory: apotheosis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("python/sts_bridge/agent.py")
+          source = path.read_text()
+          marker = "\\ndef main() -> int:\\n"
+          if "APOTHEOSIS_SHADOW_TRACE" not in source:
+              if marker not in source:
+                  raise SystemExit("Could not find agent main() insertion point")
+              trace = '''
+          _apotheosis_original_run_shadow = run_shadow
+
+          def run_shadow(job: dict, link: Link) -> dict:
+              link.log("APOTHEOSIS_SHADOW_TRACE: entered run_shadow")
+              try:
+                  result = _apotheosis_original_run_shadow(job, link)
+              except BaseException as error:
+                  record = {
+                      "status": "raised",
+                      "exception": type(error).__name__,
+                      "message": str(error),
+                  }
+                  try:
+                      (Path(job["out"]) / "run-shadow-return.json").write_text(
+                          json.dumps(record, indent=2) + "\\n"
+                      )
+                  except BaseException as write_error:
+                      link.log(f"APOTHEOSIS_SHADOW_TRACE: could not write exception record: {write_error!r}")
+                  link.log(f"APOTHEOSIS_SHADOW_TRACE: raised {type(error).__name__}: {error}")
+                  raise
+              record = {"status": "returned", "result": result}
+              try:
+                  (Path(job["out"]) / "run-shadow-return.json").write_text(
+                      json.dumps(record, indent=2, default=str) + "\\n"
+                  )
+              except BaseException as write_error:
+                  link.log(f"APOTHEOSIS_SHADOW_TRACE: could not write return record: {write_error!r}")
+              link.log(f"APOTHEOSIS_SHADOW_TRACE: returned {result!r}")
+              return result
+
+          '''
+              source = source.replace(marker, "\\n" + trace + marker, 1)
+              path.write_text(source)
+          PY
+
       - name: Set up Android NDK
         uses: nttld/setup-ndk@v1
         with:
