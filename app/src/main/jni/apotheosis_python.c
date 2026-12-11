@@ -6,10 +6,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 #include <unistd.h>
 
-typedef int (*PyBytesMainFn)(int, char **);
 #define TAG "ApotheosisPython"
+
+typedef void (*PySetProgramNameFn)(const wchar_t *);
+typedef void (*PySetPythonHomeFn)(const wchar_t *);
+typedef void (*PyInitializeExFn)(int);
+typedef int (*PyRunSimpleStringFlagsFn)(const char *, void *);
 
 static void throw_runtime(JNIEnv *env, const char *message) {
     jclass cls = (*env)->FindClass(env, "java/lang/IllegalStateException");
@@ -18,6 +23,20 @@ static void throw_runtime(JNIEnv *env, const char *message) {
 
 static const char *get_utf(JNIEnv *env, jstring value) {
     return value == NULL ? NULL : (*env)->GetStringUTFChars(env, value, NULL);
+}
+
+/* Android app-private paths are ASCII. Avoid locale-dependent mbstowcs here. */
+static int ascii_to_wide(const char *source, wchar_t *target, size_t capacity) {
+    size_t i = 0;
+    if (source == NULL || target == NULL || capacity == 0) return -1;
+    while (source[i] != '\0') {
+        unsigned char c = (unsigned char) source[i];
+        if (c >= 0x80 || i + 1 >= capacity) return -1;
+        target[i] = (wchar_t) c;
+        ++i;
+    }
+    target[i] = L'\0';
+    return 0;
 }
 
 JNIEXPORT jint JNICALL
@@ -34,28 +53,41 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
         return 126;
     }
 
+    jsize count = (*env)->GetArrayLength(env, arguments);
+    if (count < 3) {
+        throw_runtime(env, "Apotheosis agent arguments are incomplete");
+        return 126;
+    }
+    jstring job_item = (jstring) (*env)->GetObjectArrayElement(env, arguments, 2);
+    const char *job_path = get_utf(env, job_item);
+    if (job_path == NULL) {
+        throw_runtime(env, "Apotheosis job path is missing");
+        return 126;
+    }
+
     char site_packages[PATH_MAX];
     char library_dir[PATH_MAX];
+    wchar_t wide_home[PATH_MAX];
+    wchar_t wide_program[64];
     int site_len = snprintf(site_packages, sizeof(site_packages),
                             "%s/lib/python3.14/site-packages", home);
     int lib_len = snprintf(library_dir, sizeof(library_dir), "%s/lib", home);
     if (site_len < 0 || site_len >= (int) sizeof(site_packages) ||
-        lib_len < 0 || lib_len >= (int) sizeof(library_dir)) {
-        throw_runtime(env, "Apotheosis Python paths exceed the supported length");
+        lib_len < 0 || lib_len >= (int) sizeof(library_dir) ||
+        ascii_to_wide(home, wide_home, PATH_MAX) != 0 ||
+        ascii_to_wide("apotheosis-python", wide_program, 64) != 0) {
+        throw_runtime(env, "Apotheosis Python paths are invalid or exceed supported length");
         return 126;
     }
 
-    /*
-     * CPython's Android distribution is a relocatable prefix. Set site-packages
-     * explicitly: unlike a desktop venv, an embedded app_process invocation
-     * must not rely on the caller's PYTHONPATH or working directory.
-     */
     if (setenv("PYTHONHOME", home, 1) != 0 ||
         setenv("PYTHONPATH", site_packages, 1) != 0 ||
         setenv("PYTHONUTF8", "1", 1) != 0 ||
         setenv("PYTHONNOUSERSITE", "1", 1) != 0 ||
         setenv("PYTHONDONTWRITEBYTECODE", "1", 1) != 0 ||
-        setenv("TMPDIR", tmp, 1) != 0 || chdir(cwd) != 0) {
+        setenv("TMPDIR", tmp, 1) != 0 ||
+        setenv("APOTHEOSIS_JOB_FILE", job_path, 1) != 0 ||
+        chdir(cwd) != 0) {
         char message[512];
         snprintf(message, sizeof(message), "Cannot prepare CPython environment: %s", strerror(errno));
         throw_runtime(env, message);
@@ -63,8 +95,8 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
     }
 
     __android_log_print(ANDROID_LOG_INFO, TAG,
-                        "CPython paths: home=%s site=%s cwd=%s tmp=%s",
-                        home, site_packages, cwd, tmp);
+                        "Preparing CPython home=%s site=%s cwd=%s job=%s",
+                        home, site_packages, cwd, job_path);
 
     void *python = dlopen(lib_path, RTLD_NOW | RTLD_GLOBAL);
     if (!python) {
@@ -74,45 +106,56 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
         throw_runtime(env, error ? error : "Cannot load libpython3.14.so");
         return 126;
     }
+
     dlerror();
-    PyBytesMainFn run_main = (PyBytesMainFn) dlsym(python, "Py_BytesMain");
-    const char *symbol_error = dlerror();
-    if (!run_main || symbol_error) {
-        throw_runtime(env, symbol_error ? symbol_error : "Py_BytesMain is unavailable");
+    PySetProgramNameFn set_program_name =
+            (PySetProgramNameFn) dlsym(python, "Py_SetProgramName");
+    PySetPythonHomeFn set_python_home =
+            (PySetPythonHomeFn) dlsym(python, "Py_SetPythonHome");
+    PyInitializeExFn initialize =
+            (PyInitializeExFn) dlsym(python, "Py_InitializeEx");
+    PyRunSimpleStringFlagsFn run_string =
+            (PyRunSimpleStringFlagsFn) dlsym(python, "PyRun_SimpleStringFlags");
+
+    if (!set_program_name || !set_python_home || !initialize || !run_string) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                            "Missing CPython embedding API: program=%p home=%p init=%p run=%p",
+                            set_program_name, set_python_home, initialize, run_string);
+        throw_runtime(env, "CPython embedding API symbols are missing");
         return 126;
     }
 
-    jsize count = (*env)->GetArrayLength(env, arguments);
-    char **argv = calloc((size_t) count + 2, sizeof(char *));
-    if (!argv) {
-        throw_runtime(env, "Cannot allocate CPython arguments");
-        return 126;
-    }
-    argv[0] = strdup("python");
-    for (jsize i = 0; i < count; ++i) {
-        jstring item = (jstring) (*env)->GetObjectArrayElement(env, arguments, i);
-        const char *value = get_utf(env, item);
-        if (!value) {
-            throw_runtime(env, "Invalid CPython argument");
-            for (jsize j = 0; j < i; ++j) free(argv[j + 1]);
-            free(argv[0]); free(argv);
-            return 126;
-        }
-        argv[i + 1] = strdup(value);
-        (*env)->ReleaseStringUTFChars(env, item, value);
-        (*env)->DeleteLocalRef(env, item);
-    }
-    argv[count + 1] = NULL;
+    /*
+     * Do not call Py_BytesMain: its argv/locale conversion path crashed on
+     * affected Android builds in Py_EncodeLocale. Initialize CPython through
+     * the embedding API and execute the agent with a Unicode-safe bootstrap.
+     */
+    set_program_name(wide_program);
+    set_python_home(wide_home);
+    __android_log_print(ANDROID_LOG_INFO, TAG, "CPython embedding API resolved; initializing");
+    initialize(0);
+    __android_log_print(ANDROID_LOG_INFO, TAG, "CPython initialized; importing agent");
 
-    __android_log_print(ANDROID_LOG_INFO, TAG, "Starting embedded CPython 3.14; cwd=%s", cwd);
-    int result = run_main((int) count + 1, argv);
-    __android_log_print(ANDROID_LOG_INFO, TAG, "CPython agent exited with status %d", result);
-    for (jsize i = 0; i <= count; ++i) free(argv[i]);
-    free(argv);
+    static const char bootstrap[] =
+            "import os, runpy, sys\n"
+            "sys.argv = ['sts_bridge.agent', os.environ['APOTHEOSIS_JOB_FILE']]\n"
+            "try:\n"
+            "    runpy.run_module('sts_bridge.agent', run_name='__main__', alter_sys=True)\n"
+            "except SystemExit as _agent_exit:\n"
+            "    _agent_code = _agent_exit.code\n"
+            "    if _agent_code not in (None, 0):\n"
+            "        print('Apotheosis agent exited:', _agent_code, file=sys.stderr)\n"
+            "        raise\n";
 
+    int result = run_string(bootstrap, NULL);
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+                        "Apotheosis Python bootstrap finished with status %d", result);
+
+    (*env)->ReleaseStringUTFChars(env, job_item, job_path);
+    (*env)->DeleteLocalRef(env, job_item);
     (*env)->ReleaseStringUTFChars(env, pythonLib, lib_path);
     (*env)->ReleaseStringUTFChars(env, pythonHome, home);
     (*env)->ReleaseStringUTFChars(env, workingDirectory, cwd);
     (*env)->ReleaseStringUTFChars(env, tempDirectory, tmp);
-    return result;
+    return result == 0 ? 0 : 1;
 }
