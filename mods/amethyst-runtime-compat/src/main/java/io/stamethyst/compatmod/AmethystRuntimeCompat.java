@@ -5,6 +5,7 @@ import com.evacipated.cardcrawl.modthespire.lib.SpireInitializer;
 import io.stamethyst.compatmod.autoplay.AutoplayConfig;
 import io.stamethyst.compatmod.autoplay.AutoplayLog;
 import io.stamethyst.compatmod.achievement.AchievementBridge;
+import io.stamethyst.compatmod.compatibility.ApotheosisControlPanel;
 import io.stamethyst.compatmod.audio.JavaSoundBootstrap;
 import io.stamethyst.compatmod.presence.RichPresenceBridge;
 import io.stamethyst.compatmod.core.CompatRuntimeState;
@@ -18,6 +19,7 @@ public class AmethystRuntimeCompat {
     public static void initialize() {
         JavaSoundBootstrap.initialize();
         AchievementBridge.initialize();
+        ApotheosisControlPanel.initialize();
         RichPresenceBridge.initialize();
         ShrineListSaveField.initialize();
         EventRollPriorRoomSaveField.initialize();
