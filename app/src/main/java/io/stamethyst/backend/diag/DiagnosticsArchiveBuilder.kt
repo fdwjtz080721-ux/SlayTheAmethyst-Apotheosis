@@ -974,7 +974,7 @@ internal object DiagnosticsArchiveBuilder {
             .filter { it.isFile && it.name != "job.json" && !it.name.endsWith(".bootstrap.log") }
             .sortedWith(
                 compareBy<File>(
-                    { if (it.name == "result.json" || it.name == "divergence.json") 0 else 1 },
+                    { if (it.name == "result.json" || it.name == "divergence.json" || it.name == "run-shadow-return.json") 0 else 1 },
                     { it.relativeTo(runDir).invariantSeparatorsPath }
                 )
             )
