@@ -9,6 +9,7 @@ import io.stamethyst.backend.easytier.EasyTierDiagnosticsStore
 import io.stamethyst.backend.easytier.EasyTierStateStore
 import io.stamethyst.backend.crash.ProcessExitInfoCapture
 import io.stamethyst.backend.crash.SignalCrashDumpReader
+import io.stamethyst.backend.apotheosis.ApotheosisRuntimeInstaller
 import io.stamethyst.backend.launch.JvmLogRotationManager
 import io.stamethyst.backend.resources.ResourcePackInspection
 import io.stamethyst.backend.resources.ResourcePackStore
@@ -432,6 +433,7 @@ internal object DiagnosticsArchiveBuilder {
                     "sts/logcat/${if (logcatFile.name.contains("system")) "system" else "app"}/${logcatFile.name}"
                 )
             }
+            exportedCount += writeApotheosisDiagnostics(zipOutput, context)
             progress?.onProgress(PROGRESS_LOGCAT_DONE)
             exportedCount += writeLauncherCrashReportsForArchive(zipOutput, context)
 
@@ -859,6 +861,134 @@ internal object DiagnosticsArchiveBuilder {
                 true
             }
         }
+    }
+
+    private const val MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES = 2L * 1024L * 1024L
+
+    /**
+     * Includes the exact CommunicationMod configuration and the most recent agent bootstrap
+     * logs. Missing bootstrap logs are written as explanatory ZIP entries with their full path:
+     * absence is itself useful evidence when diagnosing a failure before bootstrap entry.
+     */
+    private fun writeApotheosisDiagnostics(
+        zipOutput: ZipOutputStream,
+        context: Context
+    ): Int {
+        var count = 0
+        val communicationModDir = File(RuntimePaths.modTheSpireConfigDir(context), "CommunicationMod")
+        val communicationCandidates = listOf(
+            File(RuntimePaths.gameDir(context), "communication_mod_errors.log"),
+            File(RuntimePaths.stsRoot(context), "communication_mod_errors.log"),
+            File(RuntimePaths.stsHome(context), "communication_mod_errors.log"),
+            File(communicationModDir, "communication_mod_errors.log")
+        )
+        val foundCommunicationLogs = communicationCandidates.filter { it.isFile && it.length() > 0L }
+        if (foundCommunicationLogs.isEmpty()) {
+            val status = buildString {
+                append("communication_mod_errors.log was not found. Checked paths:\n")
+                communicationCandidates.forEach { append("- ").append(it.absolutePath).append('\n') }
+            }
+            count += writeTextEntryAndCount(
+                zipOutput,
+                "sts/apotheosis/communication_mod_errors_missing.txt",
+                status
+            )
+        } else {
+            foundCommunicationLogs.distinctBy { it.absolutePath }.forEachIndexed { index, file ->
+                count += writeTailFileOrMissing(
+                    zipOutput,
+                    file,
+                    "sts/apotheosis/communication_mod_errors${if (index == 0) "" else "_$index"}.log",
+                    MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES
+                )
+            }
+        }
+
+        count += writeTailFileOrMissing(
+            zipOutput,
+            File(communicationModDir, "setup.log"),
+            "sts/apotheosis/CommunicationMod/setup.log",
+            MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES
+        )
+        count += writeTailFileOrMissing(
+            zipOutput,
+            File(communicationModDir, "config.properties"),
+            "sts/apotheosis/CommunicationMod/config.properties",
+            128L * 1024L
+        )
+        count += writeTailFileOrMissing(
+            zipOutput,
+            RuntimePaths.apotheosisLogcatCaptureLog(context),
+            "sts/apotheosis/apotheosis_agent_logcat.log",
+            MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES
+        )
+
+        val bridgeRunsDir = File(ApotheosisRuntimeInstaller.runtimeRoot(context), "runs/bridge")
+        val runDirs = bridgeRunsDir.listFiles { file -> file.isDirectory }
+            ?.sortedByDescending { it.lastModified() }
+            ?.take(5)
+            .orEmpty()
+        if (runDirs.isEmpty()) {
+            count += writeTextEntryAndCount(
+                zipOutput,
+                "sts/apotheosis/bootstrap/no_bridge_job_found.txt",
+                "No bridge run directory was found. Expected under: ${bridgeRunsDir.absolutePath}\n"
+            )
+        } else {
+            runDirs.forEachIndexed { index, runDir ->
+                val runLabel = runDir.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val jobFile = File(runDir, "job.json")
+                val base = "sts/apotheosis/bootstrap/$runLabel"
+                count += writeTailFileOrMissing(
+                    zipOutput,
+                    jobFile,
+                    "$base/job.json",
+                    128L * 1024L
+                )
+                val bootstrapLog = File(jobFile.absolutePath + ".bootstrap.log")
+                count += writeTailFileOrMissing(
+                    zipOutput,
+                    bootstrapLog,
+                    "$base/job.json.bootstrap.log",
+                    MAX_APOTHEOSIS_DIAGNOSTIC_FILE_BYTES
+                )
+            }
+        }
+        return count
+    }
+
+    private fun writeTailFileOrMissing(
+        zipOutput: ZipOutputStream,
+        file: File,
+        entryName: String,
+        maxBytes: Long
+    ): Int {
+        if (!file.isFile || file.length() <= 0L) {
+            val reason = if (file.exists()) "文件为空" else "文件不存在"
+            writeTextEntry(zipOutput, entryName, "$reason：${file.absolutePath}\n")
+            return 1
+        }
+        val entry = ZipEntry(entryName)
+        if (file.lastModified() > 0L) entry.time = file.lastModified()
+        zipOutput.putNextEntry(entry)
+        java.io.RandomAccessFile(file, "r").use { input ->
+            val length = input.length()
+            val start = (length - maxBytes.coerceAtLeast(1L)).coerceAtLeast(0L)
+            if (start > 0L) {
+                zipOutput.write("[截取文件末尾；前面省略 $start bytes]\\n".toByteArray(StandardCharsets.UTF_8))
+            }
+            input.seek(start)
+            val buffer = ByteArray(8192)
+            var remaining = length - start
+            while (remaining > 0L) {
+                val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                if (read < 0) break
+                zipOutput.write(buffer, 0, read)
+                remaining -= read
+            }
+        }
+        zipOutput.closeEntry()
+        return 1
     }
 
     private fun writeOptionalFile(
