@@ -130,7 +130,7 @@ jobs:
               '        link.send("state")',
               '',
           ])
-          pattern = r'def start_run\(job: dict, link: Link, character: str = "ironclad"\) -> dict \| None:.*?(?=\ndef at_tip\()'
+          pattern = r'def start_run\(job: dict, link: Link, character: str = "ironclad"\) -> dict \| None:.*?(?=def at_tip\()'
           source, count = re.subn(pattern, replacement, source, count=1, flags=re.S)
           if count != 1:
               raise SystemExit("Could not locate start_run function for manual-start patch")
