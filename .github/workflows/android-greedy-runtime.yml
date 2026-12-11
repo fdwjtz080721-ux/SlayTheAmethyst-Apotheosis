@@ -118,18 +118,20 @@ jobs:
           import re
           path = Path("python/sts_bridge/agent.py")
           source = path.read_text()
-          replacement = """def start_run(job: dict, link: Link, character: str = "ironclad") -> dict | None:
-              \"\"\"Wait until the player starts a run in the game UI; never start one automatically.\"\"\"
-              while True:
-                  msg = link.recv()
-                  if msg is None:
-                      return None
-                  if msg.get("in_game"):
-                      return msg
-                  link.send("state")
-          """
-          pattern = r"def start_run\(job: dict, link: Link, character: str = \"ironclad\"\) -> dict \| None:.*?(?=\ndef at_tip\()"
-          source, count = re.subn(pattern, replacement + "\\n", source, count=1, flags=re.S)
+          replacement = "\\n".join([
+              'def start_run(job: dict, link: Link, character: str = "ironclad") -> dict | None:',
+              '    """Wait for the player to start a run in the game UI; never start one automatically."""',
+              '    while True:',
+              '        msg = link.recv()',
+              '        if msg is None:',
+              '            return None',
+              '        if msg.get("in_game"):',
+              '            return msg',
+              '        link.send("state")',
+              '',
+          ])
+          pattern = r"def start_run\\(job: dict, link: Link, character: str = \\"ironclad\\"\\) -> dict \\| None:.*?(?=\\ndef at_tip\\()"
+          source, count = re.subn(pattern, replacement, source, count=1, flags=re.S)
           if count != 1:
               raise SystemExit("Could not locate start_run function for manual-start patch")
           compile(source, str(path), "exec")
