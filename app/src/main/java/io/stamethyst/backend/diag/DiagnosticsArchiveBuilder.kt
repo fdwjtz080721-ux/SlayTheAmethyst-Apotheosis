@@ -975,7 +975,7 @@ internal object DiagnosticsArchiveBuilder {
             val length = input.length()
             val start = (length - maxBytes.coerceAtLeast(1L)).coerceAtLeast(0L)
             if (start > 0L) {
-                zipOutput.write("[截取文件末尾；前面省略 $start bytes]\\n".toByteArray(StandardCharsets.UTF_8))
+                zipOutput.write("[截取文件末尾；前面省略 $start bytes]\n".toByteArray(StandardCharsets.UTF_8))
             }
             input.seek(start)
             val buffer = ByteArray(8192)
