@@ -88,7 +88,6 @@ object ApotheosisRuntimeInstaller {
                                 }
                                 output.write(buffer, 0, count)
                             }
-                            output.fd.sync()
                         }
                     }
                     zip.closeEntry()
