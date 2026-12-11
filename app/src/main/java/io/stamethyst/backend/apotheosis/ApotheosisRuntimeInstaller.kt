@@ -188,7 +188,7 @@ object ApotheosisRuntimeInstaller {
             // Canonical recovery is enabled while the human has control.
             .put("advisor", true)
             .put("advisor_port", bridgePort)
-            .put("recover", "human")
+            .put("recover", "always")
             .put("canon_port", bridgePort)
 
         val jobFile = File(outputDir, "job.json")
