@@ -874,6 +874,9 @@ object ModManager {
     @JvmStatic
     @Throws(IOException::class)
     fun listMtsLaunchModFiles(context: Context): List<File> {
+        if (ApotheosisRuntimeInstaller.isInstalled(context)) {
+            ensureCommunicationModEnabled(context)
+        }
         val launchModFiles = ArrayList<File>()
         val enabledParentModIds = LinkedHashSet<String>()
         enabledParentModIds.add(MOD_ID_BASEMOD)
@@ -921,6 +924,15 @@ object ModManager {
                 resolveRequiredLaunchModFile(
                     RuntimePaths.importedAmethystFrameProbeJar(context),
                     "AmethystFrameProbe.jar"
+                )
+            )
+        }
+        if (ApotheosisRuntimeInstaller.isInstalled(context)) {
+            enabledParentModIds.add(MOD_ID_APOTHEOSIS_BRIDGE)
+            launchModFiles.add(
+                resolveRequiredLaunchModFile(
+                    ApotheosisRuntimeInstaller.bridgeModJar(context),
+                    "SelfStsBridge.jar"
                 )
             )
         }
