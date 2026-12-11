@@ -10,6 +10,8 @@ on:
       - "app/src/main/java/io/stamethyst/backend/apotheosis/**"
       - "app/src/main/java/io/stamethyst/backend/mods/ModManager.kt"
       - "app/src/main/java/io/stamethyst/backend/launch/LaunchPreparationService.kt"
+      - "app/src/main/java/io/stamethyst/backend/launch/StsLaunchSpec.kt"
+      - "app/proguard-rules.pro"
       - "app/src/main/jni/**"
       - "app/build.gradle.kts"
 
