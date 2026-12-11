@@ -805,11 +805,18 @@ object ModManager {
     }
 
     private fun ensureCommunicationModEnabled(context: Context) {
-        val communicationMod = findOptionalModFiles(context).firstOrNull { entry ->
+        val optionalMods = findOptionalModFiles(context)
+        val communicationMod = optionalMods.firstOrNull { entry ->
             normalizeModId(entry.normalizedModId) == MOD_ID_COMMUNICATIONMOD ||
                 normalizeModId(entry.rawModId) == MOD_ID_COMMUNICATIONMOD ||
                 normalizeModId(entry.launchModId) == MOD_ID_COMMUNICATIONMOD
         } ?: throw IOException("Apotheosis Greedy requires CommunicationMod. Import CommunicationMod.jar first.")
+        // The bundled bridge replaces any manually imported copy to avoid duplicate mod IDs.
+        optionalMods.filter { entry ->
+            normalizeModId(entry.normalizedModId) == MOD_ID_APOTHEOSIS_BRIDGE ||
+                normalizeModId(entry.rawModId) == MOD_ID_APOTHEOSIS_BRIDGE ||
+                normalizeModId(entry.launchModId) == MOD_ID_APOTHEOSIS_BRIDGE
+        }.forEach { setOptionalModEnabled(context, it.storageKey, false) }
         setOptionalModEnabled(context, communicationMod.storageKey, true)
     }
 
