@@ -67,21 +67,37 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
 
     char site_packages[PATH_MAX];
     char library_dir[PATH_MAX];
+    char linker_paths[PATH_MAX * 2];
+    char bootstrap_log[PATH_MAX];
     wchar_t wide_home[PATH_MAX];
     wchar_t wide_program[64];
     int site_len = snprintf(site_packages, sizeof(site_packages),
                             "%s/lib/python3.14/site-packages", home);
     int lib_len = snprintf(library_dir, sizeof(library_dir), "%s/lib", home);
+    int log_len = snprintf(bootstrap_log, sizeof(bootstrap_log), "%s.bootstrap.log", job_path);
     if (site_len < 0 || site_len >= (int) sizeof(site_packages) ||
         lib_len < 0 || lib_len >= (int) sizeof(library_dir) ||
+        log_len < 0 || log_len >= (int) sizeof(bootstrap_log) ||
         ascii_to_wide(home, wide_home, PATH_MAX) != 0 ||
         ascii_to_wide("apotheosis-python", wide_program, 64) != 0) {
         throw_runtime(env, "Apotheosis Python paths are invalid or exceed supported length");
         return 126;
     }
 
+    const char *old_linker_path = getenv("LD_LIBRARY_PATH");
+    int linker_len = snprintf(linker_paths, sizeof(linker_paths), "%s:%s/python3.14/lib-dynload%s%s",
+                              library_dir, library_dir,
+                              old_linker_path && old_linker_path[0] ? ":" : "",
+                              old_linker_path && old_linker_path[0] ? old_linker_path : "");
+    if (linker_len < 0 || linker_len >= (int) sizeof(linker_paths)) {
+        throw_runtime(env, "Apotheosis linker search path is too long");
+        return 126;
+    }
+
     if (setenv("PYTHONHOME", home, 1) != 0 ||
         setenv("PYTHONPATH", site_packages, 1) != 0 ||
+        setenv("LD_LIBRARY_PATH", linker_paths, 1) != 0 ||
+        setenv("APOTHEOSIS_BOOTSTRAP_LOG", bootstrap_log, 1) != 0 ||
         setenv("PYTHONUTF8", "1", 1) != 0 ||
         setenv("PYTHONNOUSERSITE", "1", 1) != 0 ||
         setenv("PYTHONDONTWRITEBYTECODE", "1", 1) != 0 ||
@@ -95,8 +111,8 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
     }
 
     __android_log_print(ANDROID_LOG_INFO, TAG,
-                        "Preparing CPython home=%s site=%s cwd=%s job=%s",
-                        home, site_packages, cwd, job_path);
+                        "Preparing CPython home=%s site=%s lib=%s linker=%s cwd=%s job=%s log=%s",
+                        home, site_packages, library_dir, linker_paths, cwd, job_path, bootstrap_log);
 
     void *python = dlopen(lib_path, RTLD_NOW | RTLD_GLOBAL);
     if (!python) {
@@ -137,15 +153,35 @@ Java_io_stamethyst_backend_apotheosis_ApotheosisAgentMain_runPython(
     __android_log_print(ANDROID_LOG_INFO, TAG, "CPython initialized; importing agent");
 
     static const char bootstrap[] =
-            "import os, runpy, sys\n"
+            "import os, runpy, sys, traceback\n"
+            "_log = open(os.environ['APOTHEOSIS_BOOTSTRAP_LOG'], 'a', buffering=1)\n"
+            "def _stage(message):\n"
+            "    print('APOTHEOSIS_PY_STAGE:' + message, file=_log, flush=True)\n"
+            "_stage('bootstrap-entered')\n"
+            "sys.stderr = _log\n"
             "sys.argv = ['sts_bridge.agent', os.environ['APOTHEOSIS_JOB_FILE']]\n"
             "try:\n"
+            "    _stage('importing-numpy')\n"
+            "    import numpy\n"
+            "    _stage('numpy-ok:' + numpy.__version__)\n"
+            "    _stage('importing-sts-env-native')\n"
+            "    import sts_env._native\n"
+            "    _stage('sts-env-native-ok')\n"
+            "    _stage('running-sts-bridge-agent')\n"
             "    runpy.run_module('sts_bridge.agent', run_name='__main__', alter_sys=True)\n"
             "except SystemExit as _agent_exit:\n"
             "    _agent_code = _agent_exit.code\n"
+            "    _stage('agent-system-exit:' + repr(_agent_code))\n"
             "    if _agent_code not in (None, 0):\n"
-            "        print('Apotheosis agent exited:', _agent_code, file=sys.stderr)\n"
-            "        raise\n";
+            "        traceback.print_exc(file=_log)\n"
+            "        raise\n"
+            "except BaseException:\n"
+            "    _stage('python-bootstrap-exception')\n"
+            "    traceback.print_exc(file=_log)\n"
+            "    raise\n"
+            "finally:\n"
+            "    _log.flush()\n"
+            "    _log.close()\n";
 
     int result = run_string(bootstrap, NULL);
     __android_log_print(ANDROID_LOG_INFO, TAG,
