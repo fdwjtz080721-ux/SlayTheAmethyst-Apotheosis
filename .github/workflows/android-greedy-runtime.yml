@@ -148,81 +148,85 @@ jobs:
           from pathlib import Path
           path = Path("python/sts_bridge/agent.py")
           source = path.read_text()
-          # Link reports EOF separately from a temporarily silent game. A suspended game
-          # must keep the recovery loop alive; a closed game must let the agent exit.
-          old = '            if not line:\\n                return\\n'
-          if 'self.closed = threading.Event()' not in source:
+          nl = chr(10)
+
+          # Distinguish a temporarily silent/suspended game from a closed pipe.
+          if "self.closed = threading.Event()" not in source:
               source = source.replace(
-                  '        self.inbox: queue.Queue = queue.Queue()\\n',
-                  '        self.inbox: queue.Queue = queue.Queue()\\n        self.closed = threading.Event()\\n',
-                  1
-              )
+                  "        self.inbox: queue.Queue = queue.Queue()" + nl,
+                  "        self.inbox: queue.Queue = queue.Queue()" + nl +
+                  "        self.closed = threading.Event()" + nl, 1)
               source = source.replace(
-                  '            self.inbox.put((time.monotonic(), line))\\n            if not line:\\n                return',
-                  '            self.inbox.put((time.monotonic(), line))\\n            if not line:\\n                self.closed.set()\\n                return',
-                  1
+                  "            self.inbox.put((time.monotonic(), line))" + nl +
+                  "            if not line:" + nl +
+                  "                return",
+                  "            self.inbox.put((time.monotonic(), line))" + nl +
+                  "            if not line:" + nl +
+                  "                self.closed.set()" + nl +
+                  "                return", 1)
+
+          # Attach to the player's already-started run before prediction, policy workers,
+          # EnvEpisode or EngineEpisode are constructed.
+          marker = "    search_kw = None" + nl
+          if "APOTHEOSIS_PLAYER_RUN_INITIALIZED" not in source:
+              block = (
+                  "    # APOTHEOSIS_PLAYER_RUN_INITIALIZED: the player owns seed and ascension." + nl +
+                  "    initial_msg = start_run(job, link, character_of(env_base))" + nl +
+                  "    if initial_msg is None:" + nl +
+                  "        return {\"ok\": False, \"why\": \"the game closed stdin before the player started a run\"}" + nl +
+                  "    live_state = initial_msg.get(\"game_state\") or {}" + nl +
+                  "    if live_state.get(\"seed\") is None:" + nl +
+                  "        return {\"ok\": False, \"why\": \"the live game state has no seed; refusing to guess one\"}" + nl +
+                  "    job[\"seed_long\"] = int(live_state[\"seed\"])" + nl +
+                  "    job[\"seed\"] = str(live_state[\"seed\"])" + nl +
+                  "    job[\"ascension\"] = int(live_state.get(\"ascension_level\", job.get(\"ascension\", 20)))" + nl +
+                  "    link.log(f\"player run attached: seed={job['seed']} ascension={job['ascension']} screen={live_state.get('screen_type')}\")" + nl + nl
               )
-          # Construct the shadow only after receiving the actual player-started run.
-          run_anchor = '    env_base = job.get("env_config")  # a replay job may carry the env config its actions were recorded under\\n'
-          init_block = '''    env_base = job.get("env_config")  # a replay job may carry the env config its actions were recorded under
-          '''
-          # The insertion belongs after policy-specific env_base/character resolution, immediately
-          # before search setup, so the real seed is used by prediction, Shadow and every engine.
-          search_anchor = '    search_kw = None\\n'
-          if 'APOTHEOSIS_PLAYER_RUN_INITIALIZED' not in source:
-              block = '''    # APOTHEOSIS_PLAYER_RUN_INITIALIZED: wait for the player's run before creating any
-              # seeded simulator. The game, not the installer, owns seed and ascension.
-              initial_msg = start_run(job, link, character_of(env_base))
-              if initial_msg is None:
-                  return {"ok": False, "why": "the game closed stdin before the player started a run"}
-              live_state = initial_msg.get("game_state") or {}
-              if live_state.get("seed") is None:
-                  return {"ok": False, "why": "the live game state has no seed; refusing to guess one"}
-              job["seed_long"] = int(live_state["seed"])
-              job["seed"] = str(live_state["seed"])
-              job["ascension"] = int(live_state.get("ascension_level", job.get("ascension", 20)))
-              link.log(f"player run attached: seed={job['seed']} ascension={job['ascension']} screen={live_state.get('screen_type')}")
-          
-          '''
-              # place after the non-net/net branch has finalized env_base
-              marker = '    search_kw = None\\n'
               if marker not in source:
-                  raise SystemExit("Could not locate search setup for player-run initialization")
+                  raise SystemExit("Could not locate run_shadow search setup")
               source = source.replace(marker, block + marker, 1)
-          # Pass the already attached state into _play; do not wait for a second run.
-          source = source.replace(
-              'def _play(job, link, sh, choose, taker, hud, out, steps, full, final_act, predicted, player=None, wtrack=None,\\n          adv=None) -> dict:',
-              'def _play(job, link, sh, choose, taker, hud, out, steps, full, final_act, predicted, player=None, wtrack=None,\\n          adv=None, initial_msg=None) -> dict:',
-              1
+
+          old_sig = "def _play(job, link, sh, choose, taker, hud, out, steps, full, final_act, predicted, player=None, wtrack=None," + nl + "          adv=None) -> dict:"
+          new_sig = "def _play(job, link, sh, choose, taker, hud, out, steps, full, final_act, predicted, player=None, wtrack=None," + nl + "          adv=None, initial_msg=None) -> dict:"
+          if old_sig in source:
+              source = source.replace(old_sig, new_sig, 1)
+          old_msg = "    msg = start_run(job, link, sh.character)" + nl
+          new_msg = "    msg = initial_msg if initial_msg is not None else start_run(job, link, sh.character)" + nl
+          if old_msg not in source:
+              raise SystemExit("Could not locate _play initial start_run call")
+          source = source.replace(old_msg, new_msg, 1)
+
+          call_old = "                       adv)" + nl
+          call_new = "                       adv, initial_msg=initial_msg)" + nl
+          if call_old not in source:
+              raise SystemExit("Could not locate run_shadow _play call")
+          source = source.replace(call_old, call_new, 1)
+
+          # A transient no-reply keeps the process alive; EOF ends it cleanly.
+          old_wait = (
+              '            if got is None:' + nl +
+              '                rq.drop("no_reply")' + nl +
+              '                link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")' + nl +
+              '                time.sleep(1.0)' + nl +
+              '                continue'
           )
-          source = source.replace(
-              '    msg = start_run(job, link, sh.character)\\n',
-              '    msg = initial_msg if initial_msg is not None else start_run(job, link, sh.character)\\n',
-              1
+          new_wait = (
+              '            if got is None:' + nl +
+              '                rq.drop("no_reply")' + nl +
+              '                if getattr(link, "closed", None) is not None and link.closed.is_set():' + nl +
+              '                    link.log("recover: game communication closed; ending agent instead of retrying forever")' + nl +
+              '                    break' + nl +
+              '                link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")' + nl +
+              '                time.sleep(1.0)' + nl +
+              '                continue'
           )
-          source = source.replace(
-              '                       adv)\\n',
-              '                       adv, initial_msg=initial_msg)\\n',
-              1
-          )
-          # A no-reply timeout is transient while stdin is open, but EOF is terminal.
-          old_recover = '''            if got is None:
-                      rq.drop("no_reply")
-                      link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")
-                      time.sleep(1.0)
-                      continue'''
-          new_recover = '''            if got is None:
-                      rq.drop("no_reply")
-                      if getattr(link, "closed", None) is not None and link.closed.is_set():
-                          link.log("recover: game communication closed; ending agent instead of retrying forever")
-                          break
-                      link.log("recover: no reply yet (game may be paused); keeping Greedy agent alive and retrying")
-                      time.sleep(1.0)
-                      continue'''
-          if old_recover in source:
-              source = source.replace(old_recover,new_recover,1)
-          # Keep the existing retry patch but make it distinguish EOF.
+          if old_wait in source:
+              source = source.replace(old_wait, new_wait, 1)
           compile(source, str(path), "exec")
+          if "APOTHEOSIS_PLAYER_RUN_INITIALIZED" not in source or "initial_msg=initial_msg" not in source:
+              raise SystemExit("Player-run attachment patch did not apply completely")
+          if "self.closed = threading.Event()" not in source:
+              raise SystemExit("EOF lifecycle patch did not apply")
           path.write_text(source)
           PY
 
