@@ -7,6 +7,11 @@ on:
       - apotheosis-integration
     paths:
       - ".github/workflows/android-greedy-runtime.yml"
+      - "app/src/main/java/io/stamethyst/backend/apotheosis/**"
+      - "app/src/main/java/io/stamethyst/backend/mods/ModManager.kt"
+      - "app/src/main/java/io/stamethyst/backend/launch/LaunchPreparationService.kt"
+      - "app/src/main/jni/**"
+      - "app/build.gradle.kts"
 
 permissions:
   contents: read
@@ -178,5 +183,50 @@ jobs:
         with:
           name: apotheosis-greedy-android-arm64
           path: dist/apotheosis-greedy-android-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  build-greedy-apk:
+    name: Package Greedy runtime into launcher APK
+    needs: build-greedy-runtime
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout launcher integration
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download the verified Greedy runtime artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: apotheosis-greedy-android-arm64
+          path: runtime-artifact
+
+      - name: Embed the Greedy runtime payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="runtime-artifact/apotheosis-greedy-android-arm64.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p app/src/main/assets/apotheosis
+          cp "$ARCHIVE" app/src/main/assets/apotheosis/apotheosis-greedy-android-arm64.zip
+          test -s app/src/main/assets/apotheosis/apotheosis-greedy-android-arm64.zip
+
+      - name: Build Greedy-enabled launcher APK
+        run: ./gradlew --no-daemon :app:assembleDebug --stacktrace
+
+      - name: Upload Greedy-enabled launcher APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlayTheAmethyst-Apotheosis-Greedy-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
