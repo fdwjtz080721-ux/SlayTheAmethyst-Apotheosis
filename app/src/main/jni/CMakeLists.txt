@@ -124,3 +124,9 @@ target_link_libraries(
     PRIVATE
     awt_headless
 )
+
+# CPython is loaded from the installed Greedy runtime at execution time. Keeping
+# this shim independent of a build-time Python SDK lets normal launcher builds
+# remain reproducible while the runtime payload is supplied by CI.
+add_library(apotheosis_python SHARED apotheosis_python.c)
+target_link_libraries(apotheosis_python PRIVATE dl log)
