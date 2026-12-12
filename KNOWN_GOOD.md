@@ -50,3 +50,11 @@ None yet. Do not create a `known-good-*` tag until one candidate passes the phys
 - Source inspection confirms the historical Candidate B installer writes `runAtGameStart=true` and constructs the shadow job without `seed_long`. The current integration head has since added `seed` and `seed_long`, but still writes `runAtGameStart=true` and does not contain the panel source.
 - Consequence: Candidate B is retained only as a historical code reference for W/V packaging and UI experiments, not as a runtime baseline. Candidate A remains the only user-reported working Greedy runtime reference, with its known confirmation defect and missing panel/W/V requirements.
 - The earlier `ZipException: invalid stored block lengths` was an APK installation/read failure from a separate test attempt and must not be conflated with the later child-process failure after game launch.
+
+
+### Device test correction — Candidate A also rejected
+
+- Updated 2026-12-12 from the user's latest direct device-test report: Candidate A was retested and the Apotheosis AI did not run. The earlier historical report that Greedy operated normally except for card confirmation is superseded by this latest test result.
+- Candidate A is therefore **NOT A WORKING DEVICE BASELINE**. Candidate B is also rejected based on the user's prior device test. Neither candidate may be described as a known-good or runnable APK.
+- Current baseline status: **NO VERIFIED DEVICE-RUNNABLE APK**. CI artifact availability and successful packaging are not runtime evidence.
+- Next debugging must start from a fresh, exact-device failure capture and trace the launch chain end-to-end: runtime payload integrity/install, CommunicationMod command/config, child-process creation and exit status, Python module/model imports, bridge handshake, then first live game-state request. Do not select A or B as a code base solely because of the earlier mistaken baseline labels; compare their source only to identify regressions.
