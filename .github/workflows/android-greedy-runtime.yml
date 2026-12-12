@@ -85,7 +85,7 @@ jobs:
           # Match the command vocabulary advertised by the installed CommunicationMod.
           # The original agent emits "proceed"/"return"; this Android build advertises
           # "confirm"/"cancel" for the same buttons on some screens.
-          command_marker = "                    link.send(cmd)\\n                    pace.sent()"
+          command_marker = "                    link.send(cmd)\n                    pace.sent()"
           if "APOTHEOSIS_WIRE_ALIAS" not in source:
               if source.count(command_marker) != 1:
                   raise SystemExit("Could not find unique Apotheosis command dispatch point")
