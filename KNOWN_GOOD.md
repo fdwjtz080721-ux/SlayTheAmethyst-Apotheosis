@@ -41,3 +41,12 @@ A comparison of Candidate A and Candidate B shows that Candidate B contains 18 c
 ## Certified baselines
 
 None yet. Do not create a `known-good-*` tag until one candidate passes the physical-device acceptance checklist in `AUDIT.md`.
+
+
+### Device test correction — Candidate B rejected
+
+- Updated 2026-12-12 from the user's direct device-test report: Candidate B was tested and the Apotheosis AI did not run. It is therefore **REJECTED AS A WORKING DEVICE CANDIDATE**, despite its successful CI build. Do not ask the user to test this APK again.
+- Prior diagnostic evidence associated with this failed control-panel line: CommunicationMod was configured with `runAtGameStart=true`; the child agent started automatically and exited after approximately 1.3 seconds; the generated job lacked `seed_long`; the log then reported `Child process has died`. The control-panel implementation only changes `Advisor.autoplay`; it does not start/restart the agent process.
+- Source inspection confirms the historical Candidate B installer writes `runAtGameStart=true` and constructs the shadow job without `seed_long`. The current integration head has since added `seed` and `seed_long`, but still writes `runAtGameStart=true` and does not contain the panel source.
+- Consequence: Candidate B is retained only as a historical code reference for W/V packaging and UI experiments, not as a runtime baseline. Candidate A remains the only user-reported working Greedy runtime reference, with its known confirmation defect and missing panel/W/V requirements.
+- The earlier `ZipException: invalid stored block lengths` was an APK installation/read failure from a separate test attempt and must not be conflated with the later child-process failure after game launch.
