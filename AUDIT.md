@@ -97,3 +97,12 @@ GitHub's compare API reports the two lines as **diverged**: the historical panel
 - `.github/workflows/android-greedy-runtime.yml` (source-level checks and runtime packaging changes)
 
 The current 5-commit line changes the reward confirmation patch, adds W/V model packaging, and adjusts its runtime workflow. These are not interchangeable snapshots. A merge/rebase without a controlled diff review could reintroduce or remove behavior, so the recovered candidate is preserved on its own branch and no merge is attempted in this audit step.
+
+
+## Latest device-log evidence (2026-12-12)
+
+- The supplied CommunicationMod config at 13:51:57 still has `runAtGameStart=true`; its command invokes `ApotheosisAgentMain` with the Greedy CPython 3.14 prefix and a per-run `job.json` path.
+- Current source inspection confirms `ApotheosisRuntimeInstaller.configureCommunicationMod()` unconditionally writes `runAtGameStart=true`. No in-game `ApotheosisControlPanel.java` exists on the current integration head. Thus the current source cannot meet the requested manual-start lifecycle; simply toggling `Advisor.autoplay` is insufficient to start/stop the child process.
+- The provided `achievement_sync.log` is achievement-sync polling only; it is not evidence that the Apotheosis agent started. `CommunicationMod/setup.log` is absent at the reported path. The provided agent logcat contains a historical 2026-12-11 03:27 SIGSEGV from the older `libapotheosis_python_exec.so --python-home .../apotheosis-python` probe path, not a timestamp-matched trace for the current 2026-12-12 configuration.
+- The current config's command points to `libapotheosis_python.so` / `ApotheosisAgentMain` and the `apotheosis-greedy/python/prefix` tree; do not attribute the older probe SIGSEGV to this newer launch path without matching timestamps and stage logs.
+- Current run's child-process creation/exit and bridge handshake remain unobserved in the supplied excerpt. Required instrumentation: timestamped stages before and after process creation, native shim load, CPython initialization, module import, model load, agent loop entry, first UDP/bridge packet, child exit code/signal, plus exact job path and sanitized job fields.
