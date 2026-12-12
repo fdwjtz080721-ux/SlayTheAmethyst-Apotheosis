@@ -237,6 +237,11 @@ jobs:
           test -n "$WHEEL" && test -f "$WHEEL"
           unzip -q "$WHEEL" -d "$SITE"
           test -d "$SITE/numpy"
+          test -s "$SITE/numpy/__init__.py" || {
+            echo "NumPy wheel is incomplete: numpy/__init__.py is missing from $SITE" >&2
+            find "$SITE/numpy" -maxdepth 2 -type f | sort | head -80 >&2
+            exit 1
+          }
           cp -a apotheosis/engine/python/sts_env "$SITE/"
           cp apotheosis/target/aarch64-linux-android/release/lib_native.so "$SITE/sts_env/_native.so"
           cp -a apotheosis/python/sts_bridge "$SITE/"
@@ -264,6 +269,10 @@ jobs:
               assert archive.testzip() is None
           assert (site / "sts_env/_native.so").is_file()
           assert (site / "numpy").is_dir()
+          numpy_init = site / "numpy/__init__.py"
+          assert numpy_init.is_file() and numpy_init.stat().st_size > 0, (
+              f"NumPy package initializer missing from runtime bundle: {numpy_init}"
+          )
           assert (site / "sts_bridge/agent.py").is_file()
           assert (root / "mod/SelfStsBridge.jar").is_file()
           assert (root / "mod/SelfStsLaunch.jar").is_file()
