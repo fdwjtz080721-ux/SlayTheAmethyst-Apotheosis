@@ -82,6 +82,27 @@ jobs:
               source = source.replace(marker, chr(10) + trace + marker, 1)
               compile(source, str(path), "exec")
               path.write_text(source)
+          # Match the command vocabulary advertised by the installed CommunicationMod.
+          # The original agent emits "proceed"/"return"; this Android build advertises
+          # "confirm"/"cancel" for the same buttons on some screens.
+          command_marker = "                    link.send(cmd)\\n                    pace.sent()"
+          if "APOTHEOSIS_WIRE_ALIAS" not in source:
+              if source.count(command_marker) != 1:
+                  raise SystemExit("Could not find unique Apotheosis command dispatch point")
+              alias = """                    # APOTHEOSIS_WIRE_ALIAS: use the wire verb the game says it accepts.
+                    available_commands = set(msg.get("available_commands") or [])
+                    wire_cmd = cmd
+                    if cmd == "proceed" and "confirm" in available_commands and "proceed" not in available_commands:
+                        wire_cmd = "confirm"
+                    elif cmd == "return" and "cancel" in available_commands and "return" not in available_commands:
+                        wire_cmd = "cancel"
+                    if wire_cmd != cmd:
+                        link.log(f"wire command alias: {cmd!r} -> {wire_cmd!r}; available={sorted(available_commands)}")
+                    link.send(wire_cmd)
+                    pace.sent()"""
+              source = source.replace(command_marker, alias, 1)
+          compile(source, str(path), "exec")
+          path.write_text(source)
           PY
 
       - name: Set up Android NDK
