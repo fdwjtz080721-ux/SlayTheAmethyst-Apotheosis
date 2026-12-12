@@ -75,3 +75,14 @@ A check may be marked **PASS**, **FAIL**, or **NOT TESTED**. Never infer PASS fr
 ## First candidate identified
 
 See [KNOWN_GOOD.md](./KNOWN_GOOD.md). The commit currently listed there is a **candidate baseline**, not yet certified by this audit.
+
+## Newly confirmed branch-history divergence
+
+The current `apotheosis-integration` head (`5b85d3de1eb0d05aab2c57eb9266c67c2bce6a38`) is not the same line as the earlier panel-enabled commit `8d143393b241a836f2f3c0193f2962fef0ef52a4`.
+
+- Candidate B (`8d143...`) is 18 commits ahead of Candidate A (`1ea72...`) in its historical line and contains the player-control panel, W/V win-probability model packaging, and source-level lifecycle checks.
+- Current integration head (`5b85d3d...`) is a separate line with five commits after Candidate A. Its source tree contains the runtime installer and reward-confirm patch, but **does not contain** `ApotheosisControlPanel.java`.
+- Current integration still includes W/V model paths in `ApotheosisRuntimeInstaller.kt`, but absence of the panel source means the currently named integration branch is not a faithful continuation of the earlier panel-enabled candidate.
+- A preservation branch, `archive/apotheosis-panel-wv-candidate-8d143`, now points directly to Candidate B. No code was merged or overwritten.
+
+This is the most important audit finding so far: the branch that appears to be the active integration branch has diverged from a more feature-complete historical candidate. Do not merge either line blindly. First compare their complete trees and reproduce the historical APK on the device.
