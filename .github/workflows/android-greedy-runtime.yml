@@ -87,7 +87,8 @@ jobs:
               old_dispatch = "                    link.send(cmd)"
               if source.count(old_dispatch) != 1:
                   raise SystemExit("Could not find unique Apotheosis command dispatch point")
-              new_dispatch = """                    available_commands = set(msg.get("available_commands") or [])
+              new_dispatch = """                    # APOTHEOSIS_WIRE_ALIAS
+                    available_commands = set(msg.get("available_commands") or [])
                     wire_cmd = cmd
                     if cmd == "proceed" and "confirm" in available_commands and "proceed" not in available_commands:
                         wire_cmd = "confirm"
