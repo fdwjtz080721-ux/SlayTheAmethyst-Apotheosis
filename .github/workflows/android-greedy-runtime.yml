@@ -83,23 +83,18 @@ jobs:
               compile(source, str(path), "exec")
               path.write_text(source)
           # Adapt only the wire verb when the current game state advertises an alias.
-          if "APOTHEOSIS_WIRE_ALIAS" not in source:
-              old_dispatch = "                    link.send(cmd)"
-              if source.count(old_dispatch) != 1:
-                  raise SystemExit("Could not find unique Apotheosis command dispatch point")
-              new_dispatch = "\\n".join([
-                  "                    # APOTHEOSIS_WIRE_ALIAS",
-                  '                    available_commands = set(msg.get("available_commands") or [])',
-                  "                    wire_cmd = cmd",
-                  '                    if cmd == "proceed" and "confirm" in available_commands and "proceed" not in available_commands:',
-                  '                        wire_cmd = "confirm"',
-                  '                    elif cmd == "return" and "cancel" in available_commands and "return" not in available_commands:',
-                  '                        wire_cmd = "cancel"',
-                  "                    if wire_cmd != cmd:",
-                  '                        link.log(f"wire command alias: {cmd!r} -> {wire_cmd!r}; available={sorted(available_commands)}")',
-                  "                    link.send(wire_cmd)",
-              ])
-              source = source.replace(old_dispatch, new_dispatch, 1)
+          old_dispatch = "                    link.send(cmd)"
+          if old_dispatch not in source:
+              raise SystemExit("Could not find Apotheosis command dispatch point")
+          new_dispatch = (
+              '                    link.send("confirm" if cmd == "proceed" and '
+              '"confirm" in (msg.get("available_commands") or []) and '
+              '"proceed" not in (msg.get("available_commands") or []) else '
+              '"cancel" if cmd == "return" and '
+              '"cancel" in (msg.get("available_commands") or []) and '
+              '"return" not in (msg.get("available_commands") or []) else cmd)'
+          )
+          source = source.replace(old_dispatch, new_dispatch, 1)
           compile(source, str(path), "exec")
           path.write_text(source)
           PY
