@@ -1,38 +1,43 @@
 # Known-good baseline register
 
-This file distinguishes a user-observed working build from a fully certified release. Do not mark a row certified without the exact APK and device evidence.
+This file distinguishes user-observed behavior, CI build success, and full device certification. Do not mark a row certified without exact APK and device evidence.
 
-## Candidate A — AI operational, reward confirmation unresolved
+## Candidate A — focused Greedy runtime baseline
 
-- Status: **CANDIDATE — NOT FULLY CERTIFIED**
+- Status: **CANDIDATE — PARTIAL BASELINE, NOT RELEASE-CERTIFIED**
 - Source branch at build: `apotheosis-integration`
 - Source commit: `1ea72b14b3885cb77280eea438e1a2c27efc7ef3`
 - Commit: `Fix recovery workflow patch matching for paused-game retry`
 - Greedy runtime workflow run: [48766410253](https://github.com/fdwjtz080721-ux/SlayTheAmethyst-Apotheosis/actions/runs/48766410253)
-- CI result: both runtime bundle and APK packaging jobs completed successfully.
+- CI result: runtime bundle and APK packaging jobs completed successfully.
 - APK artifact: `SlayTheAmethyst-Apotheosis-Greedy-debug-1ea72b14b3885cb77280eea438e1a2c27efc7ef3`
-- APK artifact ID: `16514040673`
-- APK artifact size: 152,646,212 bytes
-- Runtime payload artifact: `apotheosis-greedy-android-arm64`
-- Runtime payload artifact ID: `16512183994`
-- Runtime payload size: 86,882,114 bytes
-- Artifacts were reported unexpired when audited on 2026-12-12.
-- User-observed behavior associated with this baseline: Greedy AI was operational and performed normal actions; at card/reward selection it selected the card but did not complete the confirmation, requiring the player to tap confirm.
-- Known limitation: reward confirmation is not accepted as passing the baseline's full interaction criteria.
-- Device evidence retained in this repository audit: none yet. The user report is recorded as provenance, not as an independently reproduced test.
+- APK artifact ID: `16514040673` (152,646,212 bytes)
+- Runtime payload artifact ID: `16512183994` (86,882,114 bytes)
+- Artifact retention configured by the workflow: 14 days; the artifact was unexpired on 2026-12-12.
+- User-reported behavior associated with this candidate: Greedy performed normal actions; at card/reward selection it selected the card but did not complete confirmation, requiring a manual tap.
+- Important omissions: this commit predates the in-game control-panel implementation and the W/V win-probability model packaging. It is useful as a narrow AI-runtime comparison point, but it does **not** satisfy the current full product requirements.
+- Device evidence in this audit: not independently retained; the user report is provenance, not a reproducible test record.
 
-### Why this candidate matters
+## Candidate B — player-control panel + W/V model build
 
-The commit is a concrete, reproducible source/build point with a successful CI-produced APK artifact and matches the described state where the AI engine itself worked while reward confirmation remained the isolated defect. It is the first baseline candidate to re-test, not a claim that all 10 acceptance criteria passed.
+- Status: **RECOVERED HISTORICAL CANDIDATE — NOT DEVICE-CERTIFIED**
+- Original source commit: `8d143393b241a836f2f3c0193f2962fef0ef52a4`
+- Commit: `Verify the player-controlled Greedy panel and default-off lifecycle in CI`
+- Historical runtime workflow run: [48779425775](https://github.com/fdwjtz080721-ux/SlayTheAmethyst-Apotheosis/actions/runs/48779425775)
+- CI result: successful.
+- APK artifact: `SlayTheAmethyst-Apotheosis-Greedy-debug-8d143393b241a836f2f3c0193f2962fef0ef52a4`
+- APK artifact ID: `16521851470` (254,864,352 bytes; approximately 243 MiB)
+- Runtime payload artifact ID: `16521635466` (189,064,288 bytes)
+- Artifact expiration reported by GitHub: 2026-12-25.
+- This commit's source includes the in-game player-controlled panel, default-OFF lifecycle checks, the original Greedy policy model, and the original W/V win-probability model paths.
+- The CI workflow contains explicit source-level checks for default-OFF/manual-start panel wiring and runtime packaging. These checks do not prove the panel or model display worked on a physical device.
+- A preservation branch was created at `archive/apotheosis-panel-wv-candidate-8d143` so this historical implementation is not lost.
+- Device result: **NOT CONFIRMED**. Do not assume this APK is the user's reported successful AI build until tested.
 
-### Required next verification
+### Why Candidate B is important
 
-1. Download the exact APK artifact from the Actions run above (do not substitute a newer build).
-2. Install it on the same Android device and verify launcher startup, panel default OFF, manual Greedy activation, model loading, real AI action, and win-probability display.
-3. Confirm the only known issue is reward confirmation, and record any additional failures honestly.
-4. Capture the diagnostic export and screenshots/video; record APK SHA-256 and device/launcher version.
-5. Only after the user confirms the observed behavior should a protected `known-good-*` tag be created. Because reward confirmation is currently known to require a manual tap, this candidate must not be described as fully passing the release acceptance criteria.
+A comparison of Candidate A and Candidate B shows that Candidate B contains 18 commits beyond Candidate A, including player-controlled startup, the in-game control panel, W/V model packaging, and related bridge/runtime checks. The current `apotheosis-integration` head (`5b85d3de...`) is a different line with only five commits after Candidate A. Its tree no longer contains `ApotheosisControlPanel.java`. This is a concrete branch-history divergence, not yet proof of the exact cause of the user's runtime regression.
 
 ## Certified baselines
 
-None yet.
+None yet. Do not create a `known-good-*` tag until one candidate passes the physical-device acceptance checklist in `AUDIT.md`.
