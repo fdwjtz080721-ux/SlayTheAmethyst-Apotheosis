@@ -87,16 +87,18 @@ jobs:
               old_dispatch = "                    link.send(cmd)"
               if source.count(old_dispatch) != 1:
                   raise SystemExit("Could not find unique Apotheosis command dispatch point")
-              new_dispatch = """                    # APOTHEOSIS_WIRE_ALIAS
-                    available_commands = set(msg.get("available_commands") or [])
-                    wire_cmd = cmd
-                    if cmd == "proceed" and "confirm" in available_commands and "proceed" not in available_commands:
-                        wire_cmd = "confirm"
-                    elif cmd == "return" and "cancel" in available_commands and "return" not in available_commands:
-                        wire_cmd = "cancel"
-                    if wire_cmd != cmd:
-                        link.log(f"wire command alias: {cmd!r} -> {wire_cmd!r}; available={sorted(available_commands)}")
-                    link.send(wire_cmd)"""
+              new_dispatch = "\\n".join([
+                  "                    # APOTHEOSIS_WIRE_ALIAS",
+                  '                    available_commands = set(msg.get("available_commands") or [])',
+                  "                    wire_cmd = cmd",
+                  '                    if cmd == "proceed" and "confirm" in available_commands and "proceed" not in available_commands:',
+                  '                        wire_cmd = "confirm"',
+                  '                    elif cmd == "return" and "cancel" in available_commands and "return" not in available_commands:',
+                  '                        wire_cmd = "cancel"',
+                  "                    if wire_cmd != cmd:",
+                  '                        link.log(f"wire command alias: {cmd!r} -> {wire_cmd!r}; available={sorted(available_commands)}")',
+                  "                    link.send(wire_cmd)",
+              ])
               source = source.replace(old_dispatch, new_dispatch, 1)
           compile(source, str(path), "exec")
           path.write_text(source)
