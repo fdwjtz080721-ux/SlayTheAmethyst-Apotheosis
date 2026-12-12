@@ -86,3 +86,14 @@ The current `apotheosis-integration` head (`5b85d3de1eb0d05aab2c57eb9266c67c2bce
 - A preservation branch, `archive/apotheosis-panel-wv-candidate-8d143`, now points directly to Candidate B. No code was merged or overwritten.
 
 This is the most important audit finding so far: the branch that appears to be the active integration branch has diverged from a more feature-complete historical candidate. Do not merge either line blindly. First compare their complete trees and reproduce the historical APK on the device.
+
+### Exact comparison result
+
+GitHub's compare API reports the two lines as **diverged**: the historical panel/WV candidate is 18 commits ahead and 5 commits behind the current integration head. The 18-commit line adds or changes:
+- `ApotheosisControlPanel.java` (added)
+- `ApotheosisBossRelicConfirmPatches.java` (added)
+- `AmethystRuntimeCompat.java` (panel registration)
+- `ApotheosisRuntimeInstaller.kt` (manual-start wiring and W/V model paths)
+- `.github/workflows/android-greedy-runtime.yml` (source-level checks and runtime packaging changes)
+
+The current 5-commit line changes the reward confirmation patch, adds W/V model packaging, and adjusts its runtime workflow. These are not interchangeable snapshots. A merge/rebase without a controlled diff review could reintroduce or remove behavior, so the recovered candidate is preserved on its own branch and no merge is attempted in this audit step.
